@@ -6,10 +6,11 @@ To write a provider of your own, start with the SDK's [Writing a provider](https
 
 ## Pages
 
-- [Overview](overview.md): what the simulator is for.
+- [Overview](overview.md): what the simulator is for, how it fits with the runtime, and the simulation modes.
 - [Linux setup](setup-linux.md): build and test on Linux with the repository presets.
 - [Windows setup](setup-win.md): build and test on Windows with the Visual Studio presets.
 - [Configuration](configuration.md): the YAML config file read at startup, including the simulation modes.
+- [Troubleshooting](troubleshooting.md): what the error messages mean, and choosing a tick rate.
 - [Signal registry](architecture-signal-registry.md): how the physics engine and the devices exchange signals.
 - [Multi-provider scenario](multi-provider.md): two providers against one FluxGraph server, and the coupling test.
 - [Dependencies and CI](dependencies.md): vcpkg, Python, versioning, CI lane and preset policy.
@@ -28,7 +29,7 @@ Devices, by the ids that `config/provider-sim.yaml` gives them (ids come from th
 
 The provider also always serves `chaos_control`, a fault-injection device, after the configured ones.
 Its id is reserved, so a config file cannot use it.
-It is documented in the README [Fault Injection API](https://github.com/anolishq/anolis-provider-sim/blob/main/README.md#fault-injection-api) section.
+It is documented in the README [Fault injection](https://github.com/anolishq/anolis-provider-sim/blob/main/README.md#fault-injection) section.
 
 ## Local API docs
 
