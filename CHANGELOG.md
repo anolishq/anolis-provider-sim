@@ -25,6 +25,15 @@ Upgrade notes: `chaos_control` refuses values it used to accept.
   `inject_device_unreachable` also refuse `chaos_control` as their target
   (#184).
 
+### Changed
+
+- A release appears only once all its files are attached. It used to be
+  published first, and `SHA256SUMS` left out the arm64 tarball until a later
+  step replaced it, so an arm64 install in between failed.
+- Releases no longer include `manifest.json` and `manifest-linux-arm64.json`.
+  `SHA256SUMS` has the same checksums, and now covers the config schema
+  files too.
+
 ### Fixed
 
 - `chaos_control` refuses `inject_call_failure` aimed at itself, as it already
