@@ -13,7 +13,12 @@ commit messages only.
 
 ## [Unreleased]
 
-Upgrade notes: `chaos_control` refuses values it used to accept.
+## [0.4.0] - 2026-12-20
+
+0.4.0 is a minor release because `chaos_control`, the fault-injection device,
+refuses values it used to accept. The simulated devices behave as in 0.3.0.
+
+Upgrade notes:
 
 - `inject_call_latency` refuses `latency_ms` above 10000 (10 s) with
   `INVALID_ARGUMENT`. The delay runs on the provider's only request thread,
@@ -33,6 +38,7 @@ Upgrade notes: `chaos_control` refuses values it used to accept.
 - Releases no longer include `manifest.json` and `manifest-linux-arm64.json`.
   `SHA256SUMS` has the same checksums, and now covers the config schema
   files too.
+- CI conformance harness: anolis-protocol 1.9.0 -> 1.10.0.
 
 ### Fixed
 
