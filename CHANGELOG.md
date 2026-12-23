@@ -29,6 +29,10 @@ Upgrade notes:
 - `inject_call_failure` refuses a `function_id` that no call can match. Calls
   look the fault up by the plain decimal id, so `"01"` returned OK and never
   made function 1 fail, and `"00"` got past the `>= 1` check.
+- `--help` and `-h` print the usage to stdout and exit 0; they were refused
+  as unknown arguments with exit 1. The usage now lists `--check-config`,
+  `--config-schema` and `--version`, and the unknown-argument and
+  missing-`--config` paths print the same text to stderr.
 
 ## [0.4.0] - 2026-12-20
 

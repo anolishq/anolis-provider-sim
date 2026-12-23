@@ -184,6 +184,47 @@ def test_strict_startup_abort(provider_exe: Path) -> None:
         )
 
 
+def test_help_lists_every_flag(provider_exe: Path) -> None:
+    flags = [
+        "--version",
+        "--config-schema",
+        "--check-config <path>",
+        "--config <path>",
+        "--sim-server <host:port>",
+        "--crash-after <seconds>",
+    ]
+    for arg in ["--help", "-h"]:
+        proc = subprocess.run(
+            [str(provider_exe), arg],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8.0,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise AssertionError(f"Expected exit 0 for {arg}, got {proc.returncode}\nstderr:\n{proc.stderr}")
+        for flag in flags:
+            if flag not in proc.stdout:
+                raise AssertionError(f"{arg} usage is missing '{flag}'\nstdout:\n{proc.stdout}")
+
+    # An unknown argument still fails, with usage on stderr and stdout clean
+    # for the framed transport.
+    proc = subprocess.run(
+        [str(provider_exe), "--bogus"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=8.0,
+        check=False,
+    )
+    if proc.returncode != 1 or proc.stdout or "--check-config <path>" not in proc.stderr:
+        raise AssertionError(
+            f"Expected exit 1, empty stdout and usage on stderr for --bogus, got exit={proc.returncode}\n"
+            f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+
+
 def test_degraded_startup_continue(provider_exe: Path) -> None:
     protocol = load_protocol_module()
     with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
@@ -267,6 +308,7 @@ def main() -> int:
             "deprecated_simulation_key",
             "ambient_signal_requires_temp",
             "strict_startup_abort",
+            "help_lists_every_flag",
             "degraded_startup_continue",
         ],
         help="Test to run",
@@ -283,6 +325,7 @@ def main() -> int:
         "deprecated_simulation_key": lambda: test_deprecated_simulation_key(provider_exe),
         "ambient_signal_requires_temp": lambda: test_ambient_path_requires_temp(provider_exe),
         "strict_startup_abort": lambda: test_strict_startup_abort(provider_exe),
+        "help_lists_every_flag": lambda: test_help_lists_every_flag(provider_exe),
         "degraded_startup_continue": lambda: test_degraded_startup_continue(provider_exe),
     }
 
