@@ -71,6 +71,10 @@ void name_devices(std::vector<sdkcfg::ValidationError> &errors, const YAML::Node
         if (ec != std::errc{} || end == last || *end != ']' || index >= devices.size()) {
             continue;
         }
+        // A scalar or list entry has no id to read; its own error says what it is.
+        if (!devices[index].IsMap()) {
+            continue;
+        }
         if (const auto id = sdkcfg::as_string(devices[index]["id"])) {
             error.message += std::format(" (device '{}')", *id);
         }

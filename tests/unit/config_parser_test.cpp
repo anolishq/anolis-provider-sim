@@ -177,6 +177,19 @@ simulation:
 
 // A misspelt type is a config error even under degraded, which otherwise
 // drops a device that fails to initialize and starts without it.
+// A device entry that is not a map keeps its own error; naming the device must
+// not read an id from it (yaml-cpp throws on a scalar).
+TEST(ConfigParserTest, ADeviceEntryThatIsNotAMapKeepsItsError) {
+    expect_config_error(R"(
+devices:
+  - foo
+simulation:
+  mode: non_interacting
+  tick_rate_hz: 10.0
+)",
+                        "devices[0]: must be a map");
+}
+
 TEST(ConfigParserTest, RejectsUnknownDeviceTypeUnderDegraded) {
     const std::string yaml = R"(
 startup_policy: degraded
