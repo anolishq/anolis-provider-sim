@@ -25,6 +25,12 @@ Upgrade notes:
   too. It used to drop the device and start without it.
 - A `motorctl` device with `max_speed: .nan` fails to initialize. It used to
   start, and both speed signals read NaN with good quality.
+- A device option its type does not read is refused, naming the device and
+  the key: a misspelling such as `inital_temp`, another type's option such
+  as `max_speed` on a `tempctl`, and any option on `relayio` or
+  `analogsensor`. Remove the key: it never had an effect. Device options
+  must also have their declared type, so a quoted number such as
+  `max_speed: "3000"` is refused.
 
 ### Fixed
 
@@ -50,6 +56,12 @@ Upgrade notes:
 - `motorctl` refuses a non-finite `max_speed` with `max_speed must be
   finite`. NaN passed the range check, so `motor1_speed` and `motor2_speed`
   read NaN with `QUALITY_OK`; infinity was already refused as out of range.
+- Device config keys a type does not read are refused instead of ignored
+  (`tempctl`: `initial_temp`, `temp_range`; `motorctl`: `max_speed`;
+  `relayio` and `analogsensor`: none). The config schema declares the device
+  entry closed with these per-type options, so `--config-schema` advertises
+  what `--check-config` enforces. `examples/inert_mode/provider.yaml` no
+  longer sets `relay_count` and `channel_count`, which did nothing.
 
 ## [0.4.0] - 2026-12-20
 

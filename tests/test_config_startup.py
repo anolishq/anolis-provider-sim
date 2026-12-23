@@ -293,7 +293,8 @@ def test_unknown_device_type(provider_exe: Path) -> None:
 
 def test_motorctl_max_speed_not_finite(provider_exe: Path) -> None:
     # NaN passed the range check, and both speed signals then read NaN with
-    # QUALITY_OK.
+    # QUALITY_OK. The schema refuses it as a number field, and motorctl init
+    # refuses it too.
     for value in [".nan", ".inf", "-.inf"]:
         with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
             cfg = write_config(
@@ -309,7 +310,31 @@ def test_motorctl_max_speed_not_finite(provider_exe: Path) -> None:
                   tick_rate_hz: 10.0
                 """,
             )
-            expect_startup_failure(provider_exe, cfg, ["max_speed", "must be finite"])
+            expect_startup_failure(provider_exe, cfg, ["max_speed", "finite"])
+
+
+def test_unknown_device_key(provider_exe: Path) -> None:
+    # A key the type does not read is refused, naming the device and key:
+    # tempctl reads some options, relayio none.
+    cases = [
+        ("tempctl0", "tempctl", "inital_temp: 30.0", "devices[0].inital_temp: unknown key (device 'tempctl0')"),
+        ("relayio0", "relayio", "relay_count: 2", "devices[0].relay_count: unknown key (device 'relayio0')"),
+    ]
+    for device_id, device_type, option, token in cases:
+        with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+            cfg = write_config(
+                Path(td),
+                "unknown-device-key.yaml",
+                f"""
+                devices:
+                  - id: {device_id}
+                    type: {device_type}
+                    {option}
+                simulation:
+                  mode: inert
+                """,
+            )
+            expect_startup_failure(provider_exe, cfg, [token], flag="--check-config")
 
 
 def test_degraded_startup_continue(provider_exe: Path) -> None:
@@ -400,6 +425,7 @@ def main() -> int:
             "check_config_sim_mode",
             "unknown_device_type",
             "motorctl_max_speed_not_finite",
+            "unknown_device_key",
             "degraded_startup_continue",
         ],
         help="Test to run",
@@ -420,6 +446,7 @@ def main() -> int:
         "check_config_sim_mode": lambda: test_check_config_sim_mode(provider_exe),
         "unknown_device_type": lambda: test_unknown_device_type(provider_exe),
         "motorctl_max_speed_not_finite": lambda: test_motorctl_max_speed_not_finite(provider_exe),
+        "unknown_device_key": lambda: test_unknown_device_key(provider_exe),
         "degraded_startup_continue": lambda: test_degraded_startup_continue(provider_exe),
     }
 

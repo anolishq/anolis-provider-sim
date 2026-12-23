@@ -26,10 +26,11 @@ cfg::Schema build_schema() {
                        .description("Stable identifier for this provider instance.")
                        .pattern("^[A-Za-z0-9_.-]{1,64}$"));
 
-    // Device entries carry type-specific config subtrees the loader passes
-    // through verbatim (each device implementation validates its own subtree),
-    // so the item object is OPEN: only the common envelope is declared.
-    cfg::Object device(cfg::Openness::Open);
+    // Device entries are CLOSED: every option a type reads is declared here,
+    // and a `when` per type forbids the other types' options, so a misspelt
+    // or unsupported key is refused instead of ignored. relayio and
+    // analogsensor read no options.
+    cfg::Object device(cfg::Openness::Closed);
     device.field(cfg::string_field("id")
                      .required()
                      .unique()
@@ -47,6 +48,25 @@ cfg::Schema build_schema() {
                      .enum_value("motorctl", "Motor controller")
                      .enum_value("relayio", "Relay and digital I/O")
                      .enum_value("analogsensor", "Analog sensor"));
+    device.field(cfg::number_field("initial_temp")
+                     .title("Initial temperature (°C)")
+                     .description("tempctl only: starting temperature of both channels."));
+    device.array("temp_range",
+                 cfg::Array::of_scalars(cfg::number_field("temp_range"))
+                     .min_items(2)
+                     .max_items(2)
+                     .title("Temperature range (°C)")
+                     .description("tempctl only: [min, max], min below max; initial_temp must lie within it."));
+    device.field(cfg::number_field("max_speed")
+                     .title("Maximum speed (RPM)")
+                     .description("motorctl only: speed at full duty, in (0, 10000]."));
+    device.when("type", "tempctl", cfg::When().forbid("max_speed"));
+    device.when("type", "motorctl", cfg::When().forbid("initial_temp").forbid("temp_range"));
+    device.when("type", "relayio", cfg::When().forbid("initial_temp").forbid("temp_range").forbid("max_speed"));
+    device.when("type", "analogsensor", cfg::When().forbid("initial_temp").forbid("temp_range").forbid("max_speed"));
+    // Nothing reads physics_bindings, in any mode: accepting it would say a
+    // binding is in effect when none is (#138).
+    device.deprecated_key("physics_bindings", "physics_bindings is not supported; nothing reads it in any mode");
 
     cfg::Object simulation(cfg::Openness::Closed);
     simulation.field(cfg::string_field("mode")

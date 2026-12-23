@@ -47,12 +47,18 @@ Each entry uses:
   value is a config error under either `startup_policy`.
 - Additional keys are type-specific options
 
-Supported type options:
+Each type accepts only its own options. Any other key, including another
+type's option, is a config error that names the device and the key, for
+example `devices[0].inital_temp: unknown key (device 'tempctl0')`.
 
-- `tempctl`: `initial_temp`, `temp_range`
-- `motorctl`: `max_speed`
-- `relayio`: none currently
-- `analogsensor`: none currently
+| Type | Options |
+| --- | --- |
+| `tempctl` | `initial_temp` (number, °C); `temp_range` (`[min, max]`, min below max; `initial_temp` must lie within it) |
+| `motorctl` | `max_speed` (finite number, RPM, in `(0, 10000]`) |
+| `relayio` | none |
+| `analogsensor` | none |
+
+`physics_bindings` is refused on every type and in every mode: nothing reads it.
 
 `chaos_control` is always added automatically and must not be configured in `devices`.
 

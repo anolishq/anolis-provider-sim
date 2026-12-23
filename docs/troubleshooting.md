@@ -35,6 +35,8 @@ Common ones:
 | `devices[1].id: duplicate id '…'` | Give each device its own id. |
 | `devices[0].id: devices[].id 'chaos_control' is reserved and cannot be configured explicitly` | Rename the device. `chaos_control` is always served. |
 | `devices[1].type: invalid value 'tempctrl'; valid values: tempctl, motorctl, relayio, analogsensor (device 'chamber')` | Use one of the listed types. |
+| `devices[0].inital_temp: unknown key (device 'tempctl0')` | The type has no such option. [Configuration](configuration.md) lists the options each type takes. |
+| `devices[0].max_speed: is not valid when type is 'tempctl' (device 'tempctl0')` | The option belongs to another type. Remove it. |
 | `(root): must be a map` | The file is empty, or its top level is not a set of keys. |
 
 ### `startup_policy=strict: failed to initialize '…'`
@@ -51,10 +53,6 @@ The log has one line for each: `degraded init failure: device_id=… type=… re
 Read the number of devices at the end of its `Config valid` line, or use the default, `startup_policy: strict`, to make it an error.
 
 ## An option has no effect
-
-A key that a device type does not use is accepted and ignored.
-`max_speed` on a `tempctl` device, for example, passes the config check and does nothing.
-[Configuration](configuration.md) lists the options each type reads.
 
 `--sim-server ignored for non-sim mode` means the flag was given with `inert` or `non_interacting`.
 The provider still starts.

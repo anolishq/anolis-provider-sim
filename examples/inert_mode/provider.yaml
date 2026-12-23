@@ -10,11 +10,9 @@ devices:
   
   - id: relayio0
     type: relayio
-    relay_count: 4
   
   - id: analogsensor0
     type: analogsensor
-    channel_count: 4
 
 simulation:
   mode: inert

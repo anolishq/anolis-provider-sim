@@ -213,6 +213,90 @@ TEST(ConfigParserTest, SchemaEnumeratesDeviceTypes) {
     EXPECT_EQ(types, (std::vector<std::string>{"tempctl", "motorctl", "relayio", "analogsensor"}));
 }
 
+// Each type accepts only the options it reads; anything else is refused,
+// naming the device and the key, instead of being ignored.
+TEST(ConfigParserTest, RejectsUnknownKeyOnTempctl) {
+    expect_config_error(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+    inital_temp: 30.0
+simulation:
+  mode: inert
+)",
+                        "devices[0].inital_temp: unknown key (device 'tempctl0')");
+}
+
+TEST(ConfigParserTest, RejectsAnotherTypesOptionOnTempctl) {
+    expect_config_error(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+    max_speed: 3000.0
+simulation:
+  mode: inert
+)",
+                        "devices[0].max_speed: is not valid when type is 'tempctl' (device 'tempctl0')");
+}
+
+TEST(ConfigParserTest, RejectsAnyOptionOnRelayioAndAnalogsensor) {
+    expect_config_error(R"(
+devices:
+  - id: relayio0
+    type: relayio
+    relay_count: 2
+simulation:
+  mode: inert
+)",
+                        "devices[0].relay_count: unknown key (device 'relayio0')");
+    expect_config_error(R"(
+devices:
+  - id: analogsensor0
+    type: analogsensor
+    initial_temp: 20.0
+simulation:
+  mode: inert
+)",
+                        "devices[0].initial_temp: is not valid when type is 'analogsensor' (device 'analogsensor0')");
+}
+
+TEST(ConfigParserTest, AcceptsEachTypesOptions) {
+    const TempConfigFile config(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+    initial_temp: 25.0
+    temp_range: [0.0, 100.0]
+  - id: motorctl0
+    type: motorctl
+    max_speed: 3000.0
+  - id: relayio0
+    type: relayio
+  - id: analogsensor0
+    type: analogsensor
+simulation:
+  mode: inert
+)");
+    const ProviderConfig parsed = load_config(config.path().string());
+    ASSERT_EQ(parsed.devices.size(), 4U);
+    EXPECT_EQ(parsed.devices[0].config.count("temp_range"), 1U);
+    EXPECT_EQ(parsed.devices[1].config.count("max_speed"), 1U);
+}
+
+// --config-schema must advertise what load_config enforces: a closed device
+// item (additionalProperties: false), so external validators refuse unknown
+// keys too.
+TEST(ConfigParserTest, SchemaDeclaresDeviceItemsClosed) {
+    for (const auto &member : provider_schema().root().spec().members) {
+        if (member.key == "devices") {
+            ASSERT_NE(member.array, nullptr);
+            ASSERT_NE(member.array->spec().item_object, nullptr);
+            EXPECT_EQ(member.array->spec().item_object->spec().openness,
+                      anolis::provider_sdk::config::Openness::Closed);
+        }
+    }
+}
+
 TEST(ConfigParserTest, RejectsInvalidStartupPolicyValue) {
     expect_config_error(R"(
 startup_policy: permissive

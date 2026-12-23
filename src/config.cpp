@@ -6,9 +6,9 @@
  * Validation runs the SDK validator against the SAME schema `--config-schema`
  * advertises, and value extraction uses the SDK's typed helpers (the same
  * scalar resolver as the validator) — so the advertised contract, the enforced
- * validation, and the parsed values cannot drift apart. One rule stays here,
- * since per-type device subtrees are open: `devices[].physics_bindings` is
- * refused in every mode, because nothing reads it (#138).
+ * validation, and the parsed values cannot drift apart. That includes the
+ * per-type device options and the refusal of `devices[].physics_bindings`
+ * (#138).
  */
 
 #include "config.hpp"
@@ -109,8 +109,8 @@ ProviderConfig load_config(const std::string &path) {
         config.startup_policy = parse_startup_policy(*policy);
     }
 
-    // Device entries preserve all type-specific keys so the corresponding
-    // device implementation can validate and consume its own subtree.
+    // Device entries pass their type's options (all the schema allows) to the
+    // device implementation, which checks their values.
     const YAML::Node devices = yaml["devices"];
     if (devices.IsDefined() && devices.IsSequence()) {
         for (const auto &device_node : devices) {
@@ -142,16 +142,6 @@ ProviderConfig load_config(const std::string &path) {
     config.ambient_temp_c = sdkcfg::as_double(simulation["ambient_temp_c"]);
     if (const auto ambient_signal = sdkcfg::as_string(simulation["ambient_signal_path"])) {
         config.ambient_signal_path = *ambient_signal;
-    }
-
-    // Nothing reads physics_bindings, in any mode: accepting it would say a
-    // binding is in effect when none is (#138). Device subtrees are open in
-    // the schema, so the refusal is here.
-    for (const auto &device : config.devices) {
-        if (device.config.find("physics_bindings") != device.config.end()) {
-            throw std::runtime_error(std::format(
-                "[CONFIG] Device '{}': physics_bindings is not supported; nothing reads it in any mode", device.id));
-        }
     }
 
     return config;
