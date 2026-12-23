@@ -62,6 +62,8 @@ Upgrade notes:
   entry closed with these per-type options, so `--config-schema` advertises
   what `--check-config` enforces. `examples/inert_mode/provider.yaml` no
   longer sets `relay_count` and `channel_count`, which did nothing.
+- The `non_interacting` example gives the motor time constant as 0.8 s, the
+  value `motorctl` uses; its comment said 2 s.
 
 ## [0.4.0] - 2026-12-20
 
