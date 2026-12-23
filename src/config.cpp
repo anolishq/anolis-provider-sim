@@ -6,9 +6,9 @@
  * Validation runs the SDK validator against the SAME schema `--config-schema`
  * advertises, and value extraction uses the SDK's typed helpers (the same
  * scalar resolver as the validator) — so the advertised contract, the enforced
- * validation, and the parsed values cannot drift apart. The one rule the
- * schema cannot express (conditionals see sibling keys only) stays here:
- * `devices[].physics_bindings` is only valid when `simulation.mode` is `sim`.
+ * validation, and the parsed values cannot drift apart. One rule stays here,
+ * since per-type device subtrees are open: `devices[].physics_bindings` is
+ * refused in every mode, because nothing reads it (#138).
  */
 
 #include "config.hpp"
@@ -112,16 +112,13 @@ ProviderConfig load_config(const std::string &path) {
         config.ambient_signal_path = *ambient_signal;
     }
 
-    // Cross-scope rule the schema cannot express (conditionals see sibling
-    // keys only): physics_bindings is only meaningful under mode=sim, and a
-    // silently-ignored binding would mask config drift.
-    if (config.simulation_mode != SimulationMode::Sim) {
-        for (const auto &device : config.devices) {
-            if (device.config.find("physics_bindings") != device.config.end()) {
-                throw std::runtime_error(std::format(
-                    "[CONFIG] Device '{}' has physics_bindings but mode!= sim (prevents silent ignored config)",
-                    device.id));
-            }
+    // Nothing reads physics_bindings, in any mode: accepting it would say a
+    // binding is in effect when none is (#138). Device subtrees are open in
+    // the schema, so the refusal is here.
+    for (const auto &device : config.devices) {
+        if (device.config.find("physics_bindings") != device.config.end()) {
+            throw std::runtime_error(std::format(
+                "[CONFIG] Device '{}': physics_bindings is not supported; nothing reads it in any mode", device.id));
         }
     }
 
