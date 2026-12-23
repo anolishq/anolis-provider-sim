@@ -17,12 +17,55 @@ Upgrade notes:
 
 - A config that carries `devices[].physics_bindings` no longer loads in any
   mode. Remove the key: it never had an effect.
+- `inject_call_failure` refuses a `function_id` with leading zeros (`"01"`,
+  `"00"`) or above 4294967295 with `INVALID_ARGUMENT`. Send the plain decimal
+  (`"1"`): the zero-padded form was acknowledged and never fired.
+- A `devices[].type` other than `tempctl`, `motorctl`, `relayio` and
+  `analogsensor` fails config validation under `startup_policy: degraded`
+  too. It used to drop the device and start without it.
+- A `motorctl` device with a non-finite `max_speed` (`.nan`, `.inf`) fails
+  config validation. It used to start, and both speed signals read NaN with
+  good quality.
+- A device option its type does not read is refused, naming the device and
+  the key: a misspelling such as `inital_temp`, another type's option such
+  as `max_speed` on a `tempctl`, and any option on `relayio` or
+  `analogsensor`. Remove the key: it never had an effect. Device options
+  must also have their declared type, so a quoted number such as
+  `max_speed: "3000"` is refused.
 
 ### Fixed
 
 - `devices[].physics_bindings` is refused in every mode (#138). Nothing has
   ever read it: under `simulation.mode: sim` it passed `--check-config` and
   had no effect, and outside sim it was refused as mode-specific.
+- `inject_call_failure` refuses a `function_id` that no call can match. Calls
+  look the fault up by the plain decimal id, so `"01"` returned OK and never
+  made function 1 fail, and `"00"` got past the `>= 1` check.
+- `--help` and `-h` print the usage to stdout and exit 0; they were refused
+  as unknown arguments with exit 1. The usage now lists `--check-config`,
+  `--config-schema` and `--version`, and the unknown-argument and
+  missing-`--config` paths print the same text to stderr.
+- `--check-config` exits 1 for a `simulation.mode: sim` config on a binary
+  built without FluxGraph, as the release binaries are, with the reason
+  startup gives (`mode=sim requires FluxGraph support`). It exited 0, so the
+  config passed preflight and then the provider refused to start.
+- The config schema enumerates `devices[].type`, so a misspelt type fails
+  `--check-config` as `devices[N].type: invalid value '…'`, naming the device,
+  and `--config-schema` lists the four types. Under `startup_policy:
+  degraded` the typo passed the check and the device was dropped at startup.
+  Config errors under `devices[N]` now name the device id.
+- A non-finite `max_speed` is refused as a config error
+  (`devices[N].max_speed: must be a finite number`), and motorctl init refuses
+  it too. NaN passed the range check, so `motor1_speed` and `motor2_speed`
+  read NaN with `QUALITY_OK`; infinity was already refused as out of range.
+- Device config keys a type does not read are refused instead of ignored
+  (`tempctl`: `initial_temp`, `temp_range`; `motorctl`: `max_speed`;
+  `relayio` and `analogsensor`: none). The config schema declares the device
+  entry closed with these per-type options, so `--config-schema` advertises
+  what `--check-config` enforces. `examples/inert_mode/provider.yaml` no
+  longer sets `relay_count` and `channel_count`, which did nothing.
+- The `non_interacting` example gives the motor time constant as 0.8 s, the
+  value `motorctl` uses; its comment said 2 s.
 
 ## [0.4.0] - 2026-12-20
 

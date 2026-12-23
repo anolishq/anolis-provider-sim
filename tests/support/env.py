@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import socket
+import sys
 from pathlib import Path
 
 
@@ -147,12 +148,17 @@ def resolve_fluxgraph_server(root: Path | None = None) -> Path:
         if candidate.exists():
             return candidate.resolve()
 
+    # FluxGraph's default presets build no server; these presets do.
+    if sys.platform == "win32":
+        build_hint = ".\\scripts\\build.ps1 -Preset dev-windows-server"
+    else:
+        build_hint = "cmake --preset ci-linux-release-server && cmake --build --preset ci-linux-release-server"
     candidate_text = "\n".join(f"  - {path}" for path in candidates)
     raise FileNotFoundError(
         "Could not find fluxgraph-server executable. Checked:\n"
         + candidate_text
-        + "\nBuild FluxGraph server first (example on Windows): "
-        + ".\\scripts\\build.ps1 -Preset dev-windows-server"
+        + f"\nBuild the FluxGraph server in {fluxgraph_root}: {build_hint}"
+        + "\nor set FLUXGRAPH_SERVER_EXE to the server binary, or FLUXGRAPH_DIR to a FluxGraph checkout."
     )
 
 

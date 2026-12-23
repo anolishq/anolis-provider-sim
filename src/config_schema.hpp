@@ -6,9 +6,10 @@
  *
  * The single source of truth for the config contract: `--config-schema` emits
  * it (executable profile v1 §2) and `load_config` validates against it, so the
- * advertised schema and the enforced validation cannot drift. One rule stays
- * in load_config: `devices[].physics_bindings` is refused in every mode, since
- * nothing reads it (#138), and device subtrees are open in the schema.
+ * advertised schema and the enforced validation cannot drift. Device entries
+ * are closed: each type accepts only the options it reads, and
+ * `devices[].physics_bindings` is refused in every mode, since nothing reads
+ * it (#138).
  */
 
 #include "anolis/provider_sdk/config.hpp"

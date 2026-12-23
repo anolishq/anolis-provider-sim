@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
@@ -28,9 +29,10 @@ def expect_startup_failure(
     config_path: Path,
     expected_tokens: list[str],
     timeout_sec: float = 8.0,
+    flag: str = "--config",
 ) -> None:
     proc = subprocess.run(
-        [str(provider_exe), "--config", str(config_path)],
+        [str(provider_exe), flag, str(config_path)],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -171,7 +173,8 @@ def test_strict_startup_abort(provider_exe: Path) -> None:
               - id: tempctl0
                 type: tempctl
               - id: bad0
-                type: does_not_exist
+                type: tempctl
+                temp_range: [5.0, 1.0]
             simulation:
               mode: non_interacting
               tick_rate_hz: 10.0
@@ -182,6 +185,156 @@ def test_strict_startup_abort(provider_exe: Path) -> None:
             cfg,
             ["startup_policy=strict", "failed to initialize 'bad0'"],
         )
+
+
+def test_check_config_sim_mode(provider_exe: Path) -> None:
+    # --check-config must agree with startup: a build without FluxGraph
+    # cannot run mode=sim, so the check fails with the startup reason. A
+    # FluxGraph build accepts it without --sim-server, a launch argument.
+    fluxgraph = os.environ.get("ANOLIS_PROVIDER_SIM_FLUXGRAPH", "0") == "1"
+    with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+        cfg = write_config(
+            Path(td),
+            "sim-mode.yaml",
+            """
+            devices:
+              - id: tempctl0
+                type: tempctl
+            simulation:
+              mode: sim
+              tick_rate_hz: 10.0
+              physics_config: physics.yaml
+            """,
+        )
+        proc = subprocess.run(
+            [str(provider_exe), "--check-config", str(cfg)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8.0,
+            check=False,
+        )
+        if fluxgraph:
+            if proc.returncode != 0:
+                raise AssertionError(f"Expected exit 0 on a FluxGraph build, got {proc.returncode}\n{proc.stderr}")
+        elif proc.returncode != 1 or "mode=sim requires FluxGraph support" not in proc.stderr:
+            raise AssertionError(
+                f"Expected exit 1 and the FluxGraph reason without FluxGraph, got exit={proc.returncode}\n"
+                f"stderr:\n{proc.stderr}"
+            )
+
+
+def test_help_lists_every_flag(provider_exe: Path) -> None:
+    flags = [
+        "--version",
+        "--config-schema",
+        "--check-config <path>",
+        "--config <path>",
+        "--sim-server <host:port>",
+        "--crash-after <seconds>",
+    ]
+    for arg in ["--help", "-h"]:
+        proc = subprocess.run(
+            [str(provider_exe), arg],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8.0,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise AssertionError(f"Expected exit 0 for {arg}, got {proc.returncode}\nstderr:\n{proc.stderr}")
+        for flag in flags:
+            if flag not in proc.stdout:
+                raise AssertionError(f"{arg} usage is missing '{flag}'\nstdout:\n{proc.stdout}")
+
+    # An unknown argument still fails, with usage on stderr and stdout clean
+    # for the framed transport.
+    proc = subprocess.run(
+        [str(provider_exe), "--bogus"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=8.0,
+        check=False,
+    )
+    if proc.returncode != 1 or proc.stdout or "--check-config <path>" not in proc.stderr:
+        raise AssertionError(
+            f"Expected exit 1, empty stdout and usage on stderr for --bogus, got exit={proc.returncode}\n"
+            f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+
+
+def test_unknown_device_type(provider_exe: Path) -> None:
+    # A misspelt type is a config error under degraded too, not a device
+    # dropped at startup.
+    with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+        cfg = write_config(
+            Path(td),
+            "unknown-type.yaml",
+            """
+            startup_policy: degraded
+            devices:
+              - id: tempctl0
+                type: tempctl
+              - id: motorctl0
+                type: motrctl
+            simulation:
+              mode: inert
+            """,
+        )
+        expect_startup_failure(
+            provider_exe,
+            cfg,
+            ["devices[1].type: invalid value 'motrctl'", "(device 'motorctl0')"],
+            flag="--check-config",
+        )
+
+
+def test_motorctl_max_speed_not_finite(provider_exe: Path) -> None:
+    # NaN passed the range check, and both speed signals then read NaN with
+    # QUALITY_OK. The schema refuses it as a number field, and motorctl init
+    # refuses it too.
+    for value in [".nan", ".inf", "-.inf"]:
+        with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+            cfg = write_config(
+                Path(td),
+                "motorctl-max-speed.yaml",
+                f"""
+                devices:
+                  - id: motor0
+                    type: motorctl
+                    max_speed: {value}
+                simulation:
+                  mode: non_interacting
+                  tick_rate_hz: 10.0
+                """,
+            )
+            expect_startup_failure(provider_exe, cfg, ["max_speed", "finite"])
+
+
+def test_unknown_device_key(provider_exe: Path) -> None:
+    # A key the type does not read is refused, naming the device and key:
+    # tempctl reads some options, relayio none.
+    cases = [
+        ("tempctl0", "tempctl", "inital_temp: 30.0", "devices[0].inital_temp: unknown key (device 'tempctl0')"),
+        ("relayio0", "relayio", "relay_count: 2", "devices[0].relay_count: unknown key (device 'relayio0')"),
+    ]
+    for device_id, device_type, option, token in cases:
+        with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+            cfg = write_config(
+                Path(td),
+                "unknown-device-key.yaml",
+                f"""
+                devices:
+                  - id: {device_id}
+                    type: {device_type}
+                    {option}
+                simulation:
+                  mode: inert
+                """,
+            )
+            expect_startup_failure(provider_exe, cfg, [token], flag="--check-config")
 
 
 def test_degraded_startup_continue(provider_exe: Path) -> None:
@@ -196,7 +349,8 @@ def test_degraded_startup_continue(provider_exe: Path) -> None:
               - id: tempctl0
                 type: tempctl
               - id: bad0
-                type: does_not_exist
+                type: tempctl
+                temp_range: [5.0, 1.0]
             simulation:
               mode: non_interacting
               tick_rate_hz: 10.0
@@ -242,8 +396,8 @@ def test_degraded_startup_continue(provider_exe: Path) -> None:
             assert bad_metrics.get("startup_failure") == "true", (
                 f"Expected bad0 metrics[startup_failure]=true, got {bad_metrics.get('startup_failure')!r}"
             )
-            assert bad_metrics.get("device_type") == "does_not_exist", (
-                f"Expected bad0 metrics[device_type]=does_not_exist, got {bad_metrics.get('device_type')!r}"
+            assert bad_metrics.get("device_type") == "tempctl", (
+                f"Expected bad0 metrics[device_type]=tempctl, got {bad_metrics.get('device_type')!r}"
             )
 
             time.sleep(0.1)
@@ -267,6 +421,11 @@ def main() -> int:
             "deprecated_simulation_key",
             "ambient_signal_requires_temp",
             "strict_startup_abort",
+            "help_lists_every_flag",
+            "check_config_sim_mode",
+            "unknown_device_type",
+            "motorctl_max_speed_not_finite",
+            "unknown_device_key",
             "degraded_startup_continue",
         ],
         help="Test to run",
@@ -283,6 +442,11 @@ def main() -> int:
         "deprecated_simulation_key": lambda: test_deprecated_simulation_key(provider_exe),
         "ambient_signal_requires_temp": lambda: test_ambient_path_requires_temp(provider_exe),
         "strict_startup_abort": lambda: test_strict_startup_abort(provider_exe),
+        "help_lists_every_flag": lambda: test_help_lists_every_flag(provider_exe),
+        "check_config_sim_mode": lambda: test_check_config_sim_mode(provider_exe),
+        "unknown_device_type": lambda: test_unknown_device_type(provider_exe),
+        "motorctl_max_speed_not_finite": lambda: test_motorctl_max_speed_not_finite(provider_exe),
+        "unknown_device_key": lambda: test_unknown_device_key(provider_exe),
         "degraded_startup_continue": lambda: test_degraded_startup_continue(provider_exe),
     }
 

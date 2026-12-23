@@ -229,8 +229,10 @@ CallResult call_function(uint32_t function_id, const std::map<std::string, Value
         if (!is_numeric_function_id(function_id_str)) {
             return bad("function_id must be a numeric string (e.g. '1')");
         }
-        if (function_id_str == "0") {
-            return bad("function_id must be >= 1");
+        // Faults are matched against std::to_string(function_id), so "01" or
+        // "00" would be stored and never fire.
+        if (!fault_injection::parse_function_id(function_id_str)) {
+            return bad("function_id must be a decimal from 1 to 4294967295 with no leading zeros");
         }
         if (!get_arg_double(args, "failure_rate", failure_rate)) {
             return bad("missing or invalid failure_rate");

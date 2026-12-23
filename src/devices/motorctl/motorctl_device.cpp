@@ -1,6 +1,7 @@
 #include "devices/motorctl/motorctl_device.hpp"
 
 #include <cmath>
+#include <format>
 #include <mutex>
 #include <set>
 
@@ -60,6 +61,12 @@ void init(const std::string &device_id, const Config &config) {
     // Apply max_speed if provided
     if (config.max_speed.has_value()) {
         double max_speed = config.max_speed.value();
+
+        // NaN fails every comparison, so it would pass the range check and
+        // make both speed signals NaN.
+        if (!std::isfinite(max_speed)) {
+            throw std::runtime_error(std::format("[MotorCtl] max_speed must be finite, got {}", max_speed));
+        }
 
         // Validate reasonable range (0 to 10000 RPM)
         if (max_speed <= 0 || max_speed > 10000.0) {

@@ -4,6 +4,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -38,6 +39,28 @@ static void set_binary_mode_stdio() {
 #endif
 }
 
+// The one usage text: --help prints it to stdout, the error paths to stderr
+// (stdout carries the framed transport).
+static void print_usage(std::ostream &out) {
+    out << "Usage: anolis-provider-sim --config <path> [--sim-server <host:port>] [--crash-after <seconds>]\n"
+           "       anolis-provider-sim --check-config <path>\n"
+           "       anolis-provider-sim --config-schema\n"
+           "       anolis-provider-sim --version\n"
+           "       anolis-provider-sim --help | -h\n"
+           "\n"
+           "  --config <path>            run the provider with this config\n"
+           "  --check-config <path>      validate a config without starting; exit 0 if valid\n"
+           "  --config-schema            print the config schema envelope\n"
+           "  --version                  print the version\n"
+           "  --sim-server <host:port>   simulation server address (simulation.mode: sim)\n"
+           "  --crash-after <seconds>    exit with code 42 after this many seconds (chaos testing)\n";
+}
+
+#ifndef HAVE_FLUXGRAPH
+static constexpr const char *kNoFluxgraphReason =
+    "mode=sim requires FluxGraph support. Rebuild with -DENABLE_FLUXGRAPH=ON";
+#endif
+
 static std::unique_ptr<sim_engine::SimulationEngine> create_engine(const anolis_provider_sim::ProviderConfig &config,
                                                                    const std::string &sim_server_address) {
     using anolis_provider_sim::SimulationMode;
@@ -62,9 +85,7 @@ static std::unique_ptr<sim_engine::SimulationEngine> create_engine(const anolis_
                 config.tick_rate_hz.value_or(10.0));
 #else
             (void)sim_server_address;
-            throw std::runtime_error(
-                "mode=sim requires FluxGraph support. Rebuild with "
-                "-DENABLE_FLUXGRAPH=ON");
+            throw std::runtime_error(kNoFluxgraphReason);
 #endif
     }
 
@@ -82,7 +103,10 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
 
-        if (arg == "--version") {
+        if (arg == "--help" || arg == "-h") {
+            print_usage(std::cout);
+            return 0;
+        } else if (arg == "--version") {
             std::cout << ANOLIS_PROVIDER_SIM_VERSION << '\n';
             return 0;
         } else if (arg == "--config-schema") {
@@ -111,18 +135,14 @@ int main(int argc, char **argv) {
             sim_server_address = argv[++i];
         } else {
             PSIM_LOG_ERROR("Main", "unknown or malformed argument: " + arg);
-            PSIM_LOG_ERROR("Main",
-                           "Usage: anolis-provider-sim --config <path/to/config.yaml> "
-                           "[--sim-server <host:port>] [--crash-after <seconds>]");
+            print_usage(std::cerr);
             return 1;
         }
     }
 
     if (!config_path) {
         PSIM_LOG_ERROR("Main", "FATAL: --config argument is required");
-        PSIM_LOG_ERROR("Main",
-                       "Usage: anolis-provider-sim --config <path/to/config.yaml> "
-                       "[--sim-server <host:port>]");
+        print_usage(std::cerr);
         return 1;
     }
 
@@ -147,6 +167,12 @@ int main(int argc, char **argv) {
         }
 
         if (check_config_only) {
+#ifndef HAVE_FLUXGRAPH
+            // Startup would refuse this config, so the check must too.
+            if (config.simulation_mode == anolis_provider_sim::SimulationMode::Sim) {
+                throw std::runtime_error(kNoFluxgraphReason);
+            }
+#endif
             const std::string mode_str =
                 (config.simulation_mode == anolis_provider_sim::SimulationMode::Inert)            ? "inert"
                 : (config.simulation_mode == anolis_provider_sim::SimulationMode::NonInteracting) ? "non_interacting"

@@ -14,4 +14,4 @@ simulation:
   
   # Built-in first-order physics:
   # - Temperature: tau = 6s
-  # - Motor: tau = 2s
+  # - Motor: tau = 0.8s

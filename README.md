@@ -86,8 +86,10 @@ device over the HTTP API.
 | `--version`                | Print the version and exit.                                                                |
 | `--sim-server <host:port>` | FluxGraph server address. Required for `mode: sim`; ignored with a warning in other modes. |
 | `--crash-after <seconds>`  | Exit with code 42 after this many seconds, to simulate a provider crash.                   |
+| `--help`, `-h`             | Print the usage to stdout and exit 0.                                                      |
 
-An unknown or malformed argument, or a missing `--config`, exits 1.
+An unknown or malformed argument, or a missing `--config`, prints the usage to
+stderr and exits 1.
 
 ## Configuration
 

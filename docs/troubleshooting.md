@@ -10,7 +10,7 @@ anolis-provider-sim --check-config /path/to/provider.yaml
 ```
 
 It ends with `Config valid: …` and exit code 0, or prints the reason and exits 1.
-It creates the devices but not the simulation engine, so it does not catch the [FluxGraph problems](#fluxgraph-mode-sim) below.
+It creates the devices but not the simulation engine, so of the [FluxGraph problems](#fluxgraph-mode-sim) below it catches only a binary built without FluxGraph.
 
 ## The provider exits at startup
 
@@ -34,12 +34,15 @@ Common ones:
 | `simulation.noise_enabled: simulation.noise_enabled is no longer supported` | Remove the key. `update_rate_hz` was removed too. |
 | `devices[1].id: duplicate id '…'` | Give each device its own id. |
 | `devices[0].id: devices[].id 'chaos_control' is reserved and cannot be configured explicitly` | Rename the device. `chaos_control` is always served. |
+| `devices[1].type: invalid value 'tempctrl'; valid values: tempctl, motorctl, relayio, analogsensor (device 'chamber')` | Use one of the listed types. |
+| `devices[0].inital_temp: unknown key (device 'tempctl0')` | The type has no such option. [Configuration](configuration.md) lists the options each type takes. |
+| `devices[0].max_speed: is not valid when type is 'tempctl' (device 'tempctl0')` | The option belongs to another type. Remove it. |
 | `(root): must be a map` | The file is empty, or its top level is not a set of keys. |
 
 ### `startup_policy=strict: failed to initialize '…'`
 
 The config is well formed, but a device could not be created.
-The end of the line gives the reason, for example `Unknown device type: tempctrl` for a misspelt type, or `max_speed -1.000000 out of valid range (0, 10000] RPM`.
+The end of the line gives the reason, for example `max_speed -1.000000 out of valid range (0, 10000] RPM`.
 
 ## A device is missing
 
@@ -51,16 +54,12 @@ Read the number of devices at the end of its `Config valid` line, or use the def
 
 ## An option has no effect
 
-A key that a device type does not use is accepted and ignored.
-`max_speed` on a `tempctl` device, for example, passes the config check and does nothing.
-[Configuration](configuration.md) lists the options each type reads.
-
 `--sim-server ignored for non-sim mode` means the flag was given with `inert` or `non_interacting`.
 The provider still starts.
 
 ## FluxGraph (`mode: sim`)
 
-`--check-config` does not report any of these, because it never creates the engine.
+`--check-config` reports only the first of these, on a binary built without FluxGraph; it never creates the engine, so it cannot see the others.
 
 | Message | Cause and fix |
 | --- | --- |

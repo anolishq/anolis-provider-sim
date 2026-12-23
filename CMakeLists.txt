@@ -255,7 +255,7 @@ if(BUILD_TESTING)
     set_tests_properties(provider.config_startup PROPERTIES
         LABELS "provider;integration;config"
         TIMEOUT 120
-        ENVIRONMENT "${_provider_test_env}"
+        ENVIRONMENT "${_provider_test_env};ANOLIS_PROVIDER_SIM_FLUXGRAPH=$<BOOL:${ENABLE_FLUXGRAPH}>"
     )
 
     add_test(
