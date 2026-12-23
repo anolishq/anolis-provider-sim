@@ -143,6 +143,37 @@ simulation:
         "ambient_temp_c: is required when ambient_signal_path is present");
 }
 
+// Nothing reads devices[].physics_bindings, so it is refused in every mode,
+// not only outside sim, where accepting it said it was in effect (#138).
+TEST(ConfigParserTest, RejectsPhysicsBindingsUnderSim) {
+    expect_config_error(R"(
+devices:
+  - id: chamber
+    type: tempctl
+    physics_bindings:
+      temperature: does.not.exist/at_all
+simulation:
+  mode: sim
+  tick_rate_hz: 10.0
+  physics_config: physics.yaml
+)",
+                        "physics_bindings is not supported");
+}
+
+TEST(ConfigParserTest, RejectsPhysicsBindingsOutsideSim) {
+    expect_config_error(R"(
+devices:
+  - id: chamber
+    type: tempctl
+    physics_bindings:
+      temperature: chamber/temp
+simulation:
+  mode: non_interacting
+  tick_rate_hz: 10.0
+)",
+                        "physics_bindings is not supported");
+}
+
 TEST(ConfigParserTest, RejectsInvalidStartupPolicyValue) {
     expect_config_error(R"(
 startup_policy: permissive

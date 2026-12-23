@@ -13,6 +13,17 @@ commit messages only.
 
 ## [Unreleased]
 
+Upgrade notes:
+
+- A config that carries `devices[].physics_bindings` no longer loads in any
+  mode. Remove the key: it never had an effect.
+
+### Fixed
+
+- `devices[].physics_bindings` is refused in every mode (#138). Nothing has
+  ever read it: under `simulation.mode: sim` it passed `--check-config` and
+  had no effect, and outside sim it was refused as mode-specific.
+
 ## [0.4.0] - 2026-12-20
 
 0.4.0 is a minor release because `chaos_control`, the fault-injection device,
