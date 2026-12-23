@@ -23,6 +23,8 @@ Upgrade notes:
 - A `devices[].type` other than `tempctl`, `motorctl`, `relayio` and
   `analogsensor` fails config validation under `startup_policy: degraded`
   too. It used to drop the device and start without it.
+- A `motorctl` device with `max_speed: .nan` fails to initialize. It used to
+  start, and both speed signals read NaN with good quality.
 
 ### Fixed
 
@@ -45,6 +47,9 @@ Upgrade notes:
   and `--config-schema` lists the four types. Under `startup_policy:
   degraded` the typo passed the check and the device was dropped at startup.
   Config errors under `devices[N]` now name the device id.
+- `motorctl` refuses a non-finite `max_speed` with `max_speed must be
+  finite`. NaN passed the range check, so `motor1_speed` and `motor2_speed`
+  read NaN with `QUALITY_OK`; infinity was already refused as out of range.
 
 ## [0.4.0] - 2026-12-20
 

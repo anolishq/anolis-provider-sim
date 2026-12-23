@@ -291,6 +291,27 @@ def test_unknown_device_type(provider_exe: Path) -> None:
         )
 
 
+def test_motorctl_max_speed_not_finite(provider_exe: Path) -> None:
+    # NaN passed the range check, and both speed signals then read NaN with
+    # QUALITY_OK.
+    for value in [".nan", ".inf", "-.inf"]:
+        with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+            cfg = write_config(
+                Path(td),
+                "motorctl-max-speed.yaml",
+                f"""
+                devices:
+                  - id: motor0
+                    type: motorctl
+                    max_speed: {value}
+                simulation:
+                  mode: non_interacting
+                  tick_rate_hz: 10.0
+                """,
+            )
+            expect_startup_failure(provider_exe, cfg, ["max_speed", "must be finite"])
+
+
 def test_degraded_startup_continue(provider_exe: Path) -> None:
     protocol = load_protocol_module()
     with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
@@ -378,6 +399,7 @@ def main() -> int:
             "help_lists_every_flag",
             "check_config_sim_mode",
             "unknown_device_type",
+            "motorctl_max_speed_not_finite",
             "degraded_startup_continue",
         ],
         help="Test to run",
@@ -397,6 +419,7 @@ def main() -> int:
         "help_lists_every_flag": lambda: test_help_lists_every_flag(provider_exe),
         "check_config_sim_mode": lambda: test_check_config_sim_mode(provider_exe),
         "unknown_device_type": lambda: test_unknown_device_type(provider_exe),
+        "motorctl_max_speed_not_finite": lambda: test_motorctl_max_speed_not_finite(provider_exe),
         "degraded_startup_continue": lambda: test_degraded_startup_continue(provider_exe),
     }
 
