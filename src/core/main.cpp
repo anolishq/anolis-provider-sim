@@ -56,6 +56,11 @@ static void print_usage(std::ostream &out) {
            "  --crash-after <seconds>    exit with code 42 after this many seconds (chaos testing)\n";
 }
 
+#ifndef HAVE_FLUXGRAPH
+static constexpr const char *kNoFluxgraphReason =
+    "mode=sim requires FluxGraph support. Rebuild with -DENABLE_FLUXGRAPH=ON";
+#endif
+
 static std::unique_ptr<sim_engine::SimulationEngine> create_engine(const anolis_provider_sim::ProviderConfig &config,
                                                                    const std::string &sim_server_address) {
     using anolis_provider_sim::SimulationMode;
@@ -80,9 +85,7 @@ static std::unique_ptr<sim_engine::SimulationEngine> create_engine(const anolis_
                 config.tick_rate_hz.value_or(10.0));
 #else
             (void)sim_server_address;
-            throw std::runtime_error(
-                "mode=sim requires FluxGraph support. Rebuild with "
-                "-DENABLE_FLUXGRAPH=ON");
+            throw std::runtime_error(kNoFluxgraphReason);
 #endif
     }
 
@@ -164,6 +167,12 @@ int main(int argc, char **argv) {
         }
 
         if (check_config_only) {
+#ifndef HAVE_FLUXGRAPH
+            // Startup would refuse this config, so the check must too.
+            if (config.simulation_mode == anolis_provider_sim::SimulationMode::Sim) {
+                throw std::runtime_error(kNoFluxgraphReason);
+            }
+#endif
             const std::string mode_str =
                 (config.simulation_mode == anolis_provider_sim::SimulationMode::Inert)            ? "inert"
                 : (config.simulation_mode == anolis_provider_sim::SimulationMode::NonInteracting) ? "non_interacting"

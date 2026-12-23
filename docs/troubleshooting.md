@@ -10,7 +10,7 @@ anolis-provider-sim --check-config /path/to/provider.yaml
 ```
 
 It ends with `Config valid: …` and exit code 0, or prints the reason and exits 1.
-It creates the devices but not the simulation engine, so it does not catch the [FluxGraph problems](#fluxgraph-mode-sim) below.
+It creates the devices but not the simulation engine, so of the [FluxGraph problems](#fluxgraph-mode-sim) below it catches only a binary built without FluxGraph.
 
 ## The provider exits at startup
 
@@ -60,7 +60,7 @@ The provider still starts.
 
 ## FluxGraph (`mode: sim`)
 
-`--check-config` does not report any of these, because it never creates the engine.
+`--check-config` reports only the first of these, on a binary built without FluxGraph; it never creates the engine, so it cannot see the others.
 
 | Message | Cause and fix |
 | --- | --- |

@@ -33,6 +33,10 @@ Upgrade notes:
   as unknown arguments with exit 1. The usage now lists `--check-config`,
   `--config-schema` and `--version`, and the unknown-argument and
   missing-`--config` paths print the same text to stderr.
+- `--check-config` exits 1 for a `simulation.mode: sim` config on a binary
+  built without FluxGraph, as the release binaries are, with the reason
+  startup gives (`mode=sim requires FluxGraph support`). It exited 0, so the
+  config passed preflight and then the provider refused to start.
 
 ## [0.4.0] - 2026-12-20
 

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
@@ -184,6 +185,43 @@ def test_strict_startup_abort(provider_exe: Path) -> None:
         )
 
 
+def test_check_config_sim_mode(provider_exe: Path) -> None:
+    # --check-config must agree with startup: a build without FluxGraph
+    # cannot run mode=sim, so the check fails with the startup reason. A
+    # FluxGraph build accepts it without --sim-server, a launch argument.
+    fluxgraph = os.environ.get("ANOLIS_PROVIDER_SIM_FLUXGRAPH", "0") == "1"
+    with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+        cfg = write_config(
+            Path(td),
+            "sim-mode.yaml",
+            """
+            devices:
+              - id: tempctl0
+                type: tempctl
+            simulation:
+              mode: sim
+              tick_rate_hz: 10.0
+              physics_config: physics.yaml
+            """,
+        )
+        proc = subprocess.run(
+            [str(provider_exe), "--check-config", str(cfg)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8.0,
+            check=False,
+        )
+        if fluxgraph:
+            if proc.returncode != 0:
+                raise AssertionError(f"Expected exit 0 on a FluxGraph build, got {proc.returncode}\n{proc.stderr}")
+        elif proc.returncode != 1 or "mode=sim requires FluxGraph support" not in proc.stderr:
+            raise AssertionError(
+                f"Expected exit 1 and the FluxGraph reason without FluxGraph, got exit={proc.returncode}\n"
+                f"stderr:\n{proc.stderr}"
+            )
+
+
 def test_help_lists_every_flag(provider_exe: Path) -> None:
     flags = [
         "--version",
@@ -309,6 +347,7 @@ def main() -> int:
             "ambient_signal_requires_temp",
             "strict_startup_abort",
             "help_lists_every_flag",
+            "check_config_sim_mode",
             "degraded_startup_continue",
         ],
         help="Test to run",
@@ -326,6 +365,7 @@ def main() -> int:
         "ambient_signal_requires_temp": lambda: test_ambient_path_requires_temp(provider_exe),
         "strict_startup_abort": lambda: test_strict_startup_abort(provider_exe),
         "help_lists_every_flag": lambda: test_help_lists_every_flag(provider_exe),
+        "check_config_sim_mode": lambda: test_check_config_sim_mode(provider_exe),
         "degraded_startup_continue": lambda: test_degraded_startup_continue(provider_exe),
     }
 
