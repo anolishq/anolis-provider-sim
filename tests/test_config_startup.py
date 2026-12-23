@@ -29,9 +29,10 @@ def expect_startup_failure(
     config_path: Path,
     expected_tokens: list[str],
     timeout_sec: float = 8.0,
+    flag: str = "--config",
 ) -> None:
     proc = subprocess.run(
-        [str(provider_exe), "--config", str(config_path)],
+        [str(provider_exe), flag, str(config_path)],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -172,7 +173,8 @@ def test_strict_startup_abort(provider_exe: Path) -> None:
               - id: tempctl0
                 type: tempctl
               - id: bad0
-                type: does_not_exist
+                type: tempctl
+                temp_range: [5.0, 1.0]
             simulation:
               mode: non_interacting
               tick_rate_hz: 10.0
@@ -263,6 +265,32 @@ def test_help_lists_every_flag(provider_exe: Path) -> None:
         )
 
 
+def test_unknown_device_type(provider_exe: Path) -> None:
+    # A misspelt type is a config error under degraded too, not a device
+    # dropped at startup.
+    with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
+        cfg = write_config(
+            Path(td),
+            "unknown-type.yaml",
+            """
+            startup_policy: degraded
+            devices:
+              - id: tempctl0
+                type: tempctl
+              - id: motorctl0
+                type: motrctl
+            simulation:
+              mode: inert
+            """,
+        )
+        expect_startup_failure(
+            provider_exe,
+            cfg,
+            ["devices[1].type: invalid value 'motrctl'", "(device 'motorctl0')"],
+            flag="--check-config",
+        )
+
+
 def test_degraded_startup_continue(provider_exe: Path) -> None:
     protocol = load_protocol_module()
     with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
@@ -275,7 +303,8 @@ def test_degraded_startup_continue(provider_exe: Path) -> None:
               - id: tempctl0
                 type: tempctl
               - id: bad0
-                type: does_not_exist
+                type: tempctl
+                temp_range: [5.0, 1.0]
             simulation:
               mode: non_interacting
               tick_rate_hz: 10.0
@@ -321,8 +350,8 @@ def test_degraded_startup_continue(provider_exe: Path) -> None:
             assert bad_metrics.get("startup_failure") == "true", (
                 f"Expected bad0 metrics[startup_failure]=true, got {bad_metrics.get('startup_failure')!r}"
             )
-            assert bad_metrics.get("device_type") == "does_not_exist", (
-                f"Expected bad0 metrics[device_type]=does_not_exist, got {bad_metrics.get('device_type')!r}"
+            assert bad_metrics.get("device_type") == "tempctl", (
+                f"Expected bad0 metrics[device_type]=tempctl, got {bad_metrics.get('device_type')!r}"
             )
 
             time.sleep(0.1)
@@ -348,6 +377,7 @@ def main() -> int:
             "strict_startup_abort",
             "help_lists_every_flag",
             "check_config_sim_mode",
+            "unknown_device_type",
             "degraded_startup_continue",
         ],
         help="Test to run",
@@ -366,6 +396,7 @@ def main() -> int:
         "strict_startup_abort": lambda: test_strict_startup_abort(provider_exe),
         "help_lists_every_flag": lambda: test_help_lists_every_flag(provider_exe),
         "check_config_sim_mode": lambda: test_check_config_sim_mode(provider_exe),
+        "unknown_device_type": lambda: test_unknown_device_type(provider_exe),
         "degraded_startup_continue": lambda: test_degraded_startup_continue(provider_exe),
     }
 

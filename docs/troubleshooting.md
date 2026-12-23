@@ -34,12 +34,13 @@ Common ones:
 | `simulation.noise_enabled: simulation.noise_enabled is no longer supported` | Remove the key. `update_rate_hz` was removed too. |
 | `devices[1].id: duplicate id '…'` | Give each device its own id. |
 | `devices[0].id: devices[].id 'chaos_control' is reserved and cannot be configured explicitly` | Rename the device. `chaos_control` is always served. |
+| `devices[1].type: invalid value 'tempctrl'; valid values: tempctl, motorctl, relayio, analogsensor (device 'chamber')` | Use one of the listed types. |
 | `(root): must be a map` | The file is empty, or its top level is not a set of keys. |
 
 ### `startup_policy=strict: failed to initialize '…'`
 
 The config is well formed, but a device could not be created.
-The end of the line gives the reason, for example `Unknown device type: tempctrl` for a misspelt type, or `max_speed -1.000000 out of valid range (0, 10000] RPM`.
+The end of the line gives the reason, for example `max_speed -1.000000 out of valid range (0, 10000] RPM`.
 
 ## A device is missing
 

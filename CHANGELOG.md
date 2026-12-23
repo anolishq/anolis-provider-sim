@@ -20,6 +20,9 @@ Upgrade notes:
 - `inject_call_failure` refuses a `function_id` with leading zeros (`"01"`,
   `"00"`) or above 4294967295 with `INVALID_ARGUMENT`. Send the plain decimal
   (`"1"`): the zero-padded form was acknowledged and never fired.
+- A `devices[].type` other than `tempctl`, `motorctl`, `relayio` and
+  `analogsensor` fails config validation under `startup_policy: degraded`
+  too. It used to drop the device and start without it.
 
 ### Fixed
 
@@ -37,6 +40,11 @@ Upgrade notes:
   built without FluxGraph, as the release binaries are, with the reason
   startup gives (`mode=sim requires FluxGraph support`). It exited 0, so the
   config passed preflight and then the provider refused to start.
+- The config schema enumerates `devices[].type`, so a misspelt type fails
+  `--check-config` as `devices[N].type: invalid value '…'`, naming the device,
+  and `--config-schema` lists the four types. Under `startup_policy:
+  degraded` the typo passed the check and the device was dropped at startup.
+  Config errors under `devices[N]` now name the device id.
 
 ## [0.4.0] - 2026-12-20
 

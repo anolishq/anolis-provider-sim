@@ -37,12 +37,16 @@ cfg::Schema build_schema() {
                      .title("Device id")
                      .forbid_value("chaos_control",
                                    "devices[].id 'chaos_control' is reserved and cannot be configured explicitly"));
+    // The closed set sim_device_type_from_string knows: a misspelt type is a
+    // config error, not a device that fails to initialize (which degraded
+    // startup would drop).
     device.field(cfg::string_field("type")
                      .required()
-                     .non_empty()
                      .title("Device type")
-                     .description("A device type registered with the factory; the built-in set is "
-                                  "tempctl, motorctl, relayio, analogsensor."));
+                     .enum_value("tempctl", "Temperature controller")
+                     .enum_value("motorctl", "Motor controller")
+                     .enum_value("relayio", "Relay and digital I/O")
+                     .enum_value("analogsensor", "Analog sensor"));
 
     cfg::Object simulation(cfg::Openness::Closed);
     simulation.field(cfg::string_field("mode")

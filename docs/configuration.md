@@ -43,7 +43,8 @@ Rules:
 Each entry uses:
 
 - `id` (string): device instance id
-- `type` (string): `tempctl`, `motorctl`, `relayio`, `analogsensor`
+- `type` (string): `tempctl`, `motorctl`, `relayio`, `analogsensor`. Any other
+  value is a config error under either `startup_policy`.
 - Additional keys are type-specific options
 
 Supported type options:
@@ -202,6 +203,7 @@ Startup behavior is policy-controlled:
 - Config/schema errors are always fail-fast:
   - invalid YAML/schema
   - duplicate `devices[].id`
+  - a `devices[].type` that is not one of the four types
   - invalid simulation key matrix
 - Device initialization failures:
   - `startup_policy=strict`: fail-fast

@@ -13,9 +13,12 @@
 
 #include "config.hpp"
 
+#include <charconv>
 #include <filesystem>
 #include <format>
 #include <stdexcept>
+#include <string_view>
+#include <vector>
 
 #include "anolis/provider_sdk/config_validate.hpp"
 #include "config_schema.hpp"
@@ -48,6 +51,34 @@ StartupPolicy parse_startup_policy(const std::string &policy_str) {
     throw std::runtime_error("Invalid startup_policy: '" + policy_str + "'. Valid values: strict, degraded");
 }
 
+namespace {
+
+// Validator paths index devices ("devices[1].type"); append the device id, so
+// an error names the device as written. The id's own errors already do.
+void name_devices(std::vector<sdkcfg::ValidationError> &errors, const YAML::Node &devices) {
+    if (!devices.IsSequence()) {
+        return;
+    }
+    constexpr std::string_view prefix = "devices[";
+    for (auto &error : errors) {
+        const std::string_view path = error.path;
+        if (!path.starts_with(prefix) || path.ends_with(".id")) {
+            continue;
+        }
+        std::size_t index = 0;
+        const char *const last = path.data() + path.size();
+        const auto [end, ec] = std::from_chars(path.data() + prefix.size(), last, index);
+        if (ec != std::errc{} || end == last || *end != ']' || index >= devices.size()) {
+            continue;
+        }
+        if (const auto id = sdkcfg::as_string(devices[index]["id"])) {
+            error.message += std::format(" (device '{}')", *id);
+        }
+    }
+}
+
+}  // namespace
+
 ProviderConfig load_config(const std::string &path) {
     YAML::Node yaml;
 
@@ -59,8 +90,9 @@ ProviderConfig load_config(const std::string &path) {
 
     // Declare-once validation: every structural/semantic error, collected at
     // once, against the schema `--config-schema` advertises.
-    const auto errors = sdkcfg::validate(provider_schema(), yaml);
+    auto errors = sdkcfg::validate(provider_schema(), yaml);
     if (!errors.empty()) {
+        name_devices(errors, yaml["devices"]);
         throw std::runtime_error(std::format("[CONFIG] Invalid config '{}':\n{}", path, sdkcfg::format_errors(errors)));
     }
 

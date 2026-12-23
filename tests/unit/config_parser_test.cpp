@@ -6,6 +6,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "config.hpp"
 #include "config_schema.hpp"
@@ -172,6 +173,44 @@ simulation:
   tick_rate_hz: 10.0
 )",
                         "physics_bindings is not supported");
+}
+
+// A misspelt type is a config error even under degraded, which otherwise
+// drops a device that fails to initialize and starts without it.
+TEST(ConfigParserTest, RejectsUnknownDeviceTypeUnderDegraded) {
+    const std::string yaml = R"(
+startup_policy: degraded
+devices:
+  - id: tempctl0
+    type: tempctl
+  - id: motorctl0
+    type: motrctl
+simulation:
+  mode: inert
+)";
+    expect_config_error(yaml, "devices[1].type: invalid value 'motrctl'");
+    expect_config_error(yaml, "(device 'motorctl0')");
+}
+
+TEST(ConfigParserTest, SchemaEnumeratesDeviceTypes) {
+    const anolis::provider_sdk::config::Object::Member *devices = nullptr;
+    for (const auto &member : provider_schema().root().spec().members) {
+        if (member.key == "devices") {
+            devices = &member;
+        }
+    }
+    ASSERT_NE(devices, nullptr);
+    ASSERT_NE(devices->array, nullptr);
+    ASSERT_NE(devices->array->spec().item_object, nullptr);
+    std::vector<std::string> types;
+    for (const auto &member : devices->array->spec().item_object->spec().members) {
+        if (member.key == "type" && member.field.has_value()) {
+            for (const auto &value : member.field->spec().enum_values) {
+                types.push_back(value.value);
+            }
+        }
+    }
+    EXPECT_EQ(types, (std::vector<std::string>{"tempctl", "motorctl", "relayio", "analogsensor"}));
 }
 
 TEST(ConfigParserTest, RejectsInvalidStartupPolicyValue) {
