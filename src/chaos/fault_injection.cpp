@@ -10,6 +10,7 @@
 #include "chaos/fault_injection.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <mutex>
 #include <random>
 
@@ -151,6 +152,23 @@ int64_t get_call_latency(const std::string &device_id) {
         return 0;
     }
     return it->second.latency_ms;
+}
+
+std::optional<uint32_t> parse_function_id(const std::string &text) {
+    if (text.empty() || text.size() > 10 || text[0] == '0') {
+        return std::nullopt;
+    }
+    uint64_t value = 0;
+    for (const char ch : text) {
+        if (ch < '0' || ch > '9') {
+            return std::nullopt;
+        }
+        value = value * 10 + static_cast<uint64_t>(ch - '0');
+    }
+    if (value > std::numeric_limits<uint32_t>::max()) {
+        return std::nullopt;
+    }
+    return static_cast<uint32_t>(value);
 }
 
 void inject_call_failure(const std::string &device_id, const std::string &function_id, double failure_rate) {

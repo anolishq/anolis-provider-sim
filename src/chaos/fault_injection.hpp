@@ -6,7 +6,9 @@
  */
 
 #include <chrono>
+#include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace sim_devices {
@@ -61,6 +63,11 @@ void inject_call_latency(const std::string &device_id, int64_t latency_ms);
 /** @brief Return the currently configured artificial call latency for one
  * device. */
 int64_t get_call_latency(const std::string &device_id);
+
+/** @brief Parse a call-failure function_id: canonical decimal (no sign, no
+ * leading zeros) from 1 to UINT32_MAX. Calls look faults up by
+ * std::to_string(function_id), so no other spelling can ever match one. */
+std::optional<uint32_t> parse_function_id(const std::string &text);
 
 /** @brief Inject or replace a probabilistic call failure rule for one function.
  */

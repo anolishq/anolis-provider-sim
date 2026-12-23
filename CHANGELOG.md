@@ -17,12 +17,18 @@ Upgrade notes:
 
 - A config that carries `devices[].physics_bindings` no longer loads in any
   mode. Remove the key: it never had an effect.
+- `inject_call_failure` refuses a `function_id` with leading zeros (`"01"`,
+  `"00"`) or above 4294967295 with `INVALID_ARGUMENT`. Send the plain decimal
+  (`"1"`): the zero-padded form was acknowledged and never fired.
 
 ### Fixed
 
 - `devices[].physics_bindings` is refused in every mode (#138). Nothing has
   ever read it: under `simulation.mode: sim` it passed `--check-config` and
   had no effect, and outside sim it was refused as mode-specific.
+- `inject_call_failure` refuses a `function_id` that no call can match. Calls
+  look the fault up by the plain decimal id, so `"01"` returned OK and never
+  made function 1 fail, and `"00"` got past the `>= 1` check.
 
 ## [0.4.0] - 2026-12-20
 

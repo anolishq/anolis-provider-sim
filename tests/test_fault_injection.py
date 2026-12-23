@@ -479,6 +479,19 @@ def test_invalid_inputs(client: AdppClient, protocol) -> bool:
     assert resp.status.code == invalid_code, f"Expected invalid function_id rejection, got {status_text(resp)}"
     assert "function_id must be a numeric string" in resp.status.message
 
+    # Faults match std::to_string(function_id): "01" would never fire.
+    resp = client.call_function(
+        "chaos_control",
+        4,
+        {
+            "device_id": make_string_value(protocol, "tempctl0"),
+            "function_id": make_string_value(protocol, "01"),
+            "failure_rate": make_double_value(protocol, 1.0),
+        },
+    )
+    assert resp.status.code == invalid_code, f"Expected zero-padded function_id rejection, got {status_text(resp)}"
+    assert "no leading zeros" in resp.status.message
+
     resp = client.call_function(
         "chaos_control",
         4,
