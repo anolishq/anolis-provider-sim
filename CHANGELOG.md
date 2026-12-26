@@ -83,6 +83,8 @@ Upgrade notes:
   FetchContent tarball matches the `ref` in `.ci/dependency-pins.yml`, the
   one the Linux FluxGraph lane builds `fluxgraph-server` from. Nothing
   checked that the two hand-kept pins agreed.
+- The ThreadSanitizer job is named `ThreadSanitizer (Ubuntu)`; its name said
+  Ubuntu 24.04 while it ran on `ubuntu-26.04`.
 
 ## [0.4.0] - 2026-12-20
 

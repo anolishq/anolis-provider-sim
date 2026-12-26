@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   tsan:
-    name: ThreadSanitizer (Ubuntu 24.04)
+    name: ThreadSanitizer (Ubuntu)
     runs-on: ubuntu-26.04
     timeout-minutes: 75
     steps:
