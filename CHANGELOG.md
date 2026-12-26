@@ -32,6 +32,9 @@ Upgrade notes:
   `analogsensor`. Remove the key: it never had an effect. Device options
   must also have their declared type, so a quoted number such as
   `max_speed: "3000"` is refused.
+- Under `simulation.mode: non_interacting`, a closed-loop `tempctl` heats
+  only through its relays, so it holds a setpoint up to ambient + 75 C
+  (98 C) and no higher. It used to reach any setpoint whatever its relays did.
 
 ### Fixed
 
@@ -66,6 +69,19 @@ Upgrade notes:
   longer sets `relay_count` and `channel_count`, which did nothing.
 - The `non_interacting` example gives the motor time constant as 0.8 s, the
   value `motorctl` uses; its comment said 2 s.
+- A closed-loop `tempctl` under `simulation.mode: non_interacting` heats
+  through its relays (#141). The local physics drove the temperature to the
+  setpoint whatever the relays did, so the controller's relay switching had
+  no effect. Near a setpoint above what one relay reaches (68 C), the
+  controller now keeps both relays on, so it holds setpoints up to 98 C.
+- Switching a `tempctl` from closed to open turns both relays off. The
+  relays the controller had on stayed on and heated past the setpoint
+  (#141).
+- `analogsensor` runs its quality timer only while noise injection is on,
+  so `inject_noise(true)` after a minute of uptime takes 30 s to reach
+  NOISY. It used to reach NOISY and then FAULT in two ticks (#141).
+- `calibrate_channel` zeroes the drift of the channel it names only; it
+  reset all four (#141).
 
 ## [0.4.0] - 2026-12-20
 
