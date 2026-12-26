@@ -42,6 +42,10 @@ C++20 ADPP simulation provider for the Anolis system.
   `config/conformance.toml`).
 - **Test-only clang-tidy relaxations** live in `tests/.clang-tidy`; don't
   "fix" test code to satisfy a check the test config already suppresses.
+- **Renaming or removing anything** follows the organization's deprecation
+  rule ("Deprecation and breaking changes" in `anolishq/.github`'s
+  `CONTRIBUTING.md`): break by default, and where an old name has to stay,
+  mark it `DEPRECATED(remove-in: X.Y.Z)`.
 
 ## Backlog
 
