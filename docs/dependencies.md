@@ -32,13 +32,11 @@ This document defines provider-sim policy for dependencies, CI lane tiers, prese
 - **Optional** (on PRs and pushes to `main`, not required):
   - sanitizer lanes (TSAN and Valgrind, `hardening.yml`)
 
-## Dual-Run Policy
+## Replacing a Legacy Path
 
-When a CI path is migrated (for example, to presets):
-
-- run legacy and new paths in parallel,
-- minimum 5 consecutive green runs,
-- preferred 10 runs before legacy path removal.
+A legacy build, test or CI path is replaced in one change: the organization's
+deprecation rule ("Deprecation and breaking changes" in `anolishq/.github`'s
+`CONTRIBUTING.md`) applies, and an old path is kept only where it says.
 
 ## Preset Baseline and Exception Policy
 
