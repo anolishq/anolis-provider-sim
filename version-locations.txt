@@ -2,3 +2,12 @@
 CMakeLists.txt:project\(.* VERSION ([0-9]+\.[0-9]+\.[0-9]+)
 vcpkg.json:"name": "anolis-provider-sim",\n\s+"version": "([0-9]+\.[0-9]+\.[0-9]+)"
 
+# FluxGraph pin: the FetchContent tarball and the ref the Linux FluxGraph lane
+# checks out must name the same release.
+fluxgraph|CMakeLists.txt: fluxgraph/releases/download/v([0-9]+\.[0-9]+\.[0-9]+)/
+fluxgraph|CMakeLists.txt: fluxgraph-([0-9]+\.[0-9]+\.[0-9]+)-source\.tar\.gz
+fluxgraph|CMakeLists.txt: FluxGraph proto: fetched v([0-9]+\.[0-9]+\.[0-9]+)
+fluxgraph|.ci/dependency-pins.yml: ref: v([0-9]+\.[0-9]+\.[0-9]+)
+fluxgraph|.ci/dependency-pins.yml: Pinned to v([0-9]+\.[0-9]+\.[0-9]+) release
+fluxgraph|.github/workflows/ci.yml: fetched via FetchContent \(v([0-9]+\.[0-9]+\.[0-9]+)\)
+fluxgraph|docs/dependencies.md: FluxGraph CI lanes use the v([0-9]+\.[0-9]+\.[0-9]+) release

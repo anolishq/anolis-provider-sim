@@ -1,6 +1,8 @@
 # Cross-repo compatibility refs consumed by provider compatibility lanes.
 # FluxGraph is pinned to a release tag (`ref` below), bumped by hand. CI's
 # "Resolve FluxGraph pin" step checks out that ref to build fluxgraph-server.
+# The FetchContent tarball in CMakeLists.txt names the same release;
+# version-locations.txt makes version-sync fail when the two differ.
 
 fluxgraph:
   repository: anolishq/fluxgraph

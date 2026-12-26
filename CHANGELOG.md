@@ -77,6 +77,13 @@ Upgrade notes:
   per-port lock file in the temp directory until the run exits. The probe no
   longer sets `SO_REUSEADDR`, which on Windows lets it bind a port in use.
 
+### CI
+
+- `version-sync` checks that the FluxGraph release in the `CMakeLists.txt`
+  FetchContent tarball matches the `ref` in `.ci/dependency-pins.yml`, the
+  one the Linux FluxGraph lane builds `fluxgraph-server` from. Nothing
+  checked that the two hand-kept pins agreed.
+
 ## [0.4.0] - 2026-12-20
 
 0.4.0 is a minor release because `chaos_control`, the fault-injection device,
