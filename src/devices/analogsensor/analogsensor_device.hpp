@@ -8,8 +8,6 @@ namespace analogsensor {
 using anolis::deviceprovider::v1::CapabilitySet;
 using anolis::deviceprovider::v1::Device;
 
-static constexpr const char *kDeviceId = "analogsensor0";
-
 void init(const std::string &device_id);
 void update_physics(const std::string &device_id, double dt);
 

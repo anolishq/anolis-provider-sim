@@ -1,6 +1,8 @@
 #include "devices/analogsensor/analogsensor_device.hpp"
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -44,7 +46,8 @@ struct State {
     double voltage_ch4_base = 3.3;
 
     // Noise and drift state
-    double drift_accumulator = 0.0;
+    // Drift per channel, ch1..ch4, so calibrate_channel can zero one channel.
+    std::array<double, 4> drift{};
     double noise_level = 0.01;  // std dev of noise
     bool noise_enabled = false;
 
@@ -80,16 +83,14 @@ void update_physics(const std::string &device_id, double dt) {
     std::lock_guard<std::mutex> lock(g_state_mutex);
     State &s = get_state_unlocked(device_id);
 
-    // Simulate drift over time (only when noise enabled)
+    // Drift and quality degradation both run only while noise is enabled, so
+    // inject_noise(true) starts the quality timer from zero.
     if (s.noise_enabled) {
-        s.drift_accumulator += dt * 0.002;  // 2mV per second drift
-    }
+        for (double &d : s.drift) {
+            d += dt * 0.002;  // 2mV per second drift
+        }
+        s.quality_timer += dt;
 
-    // Update quality state machine
-    s.quality_timer += dt;
-
-    // Quality degrades over time when noise is enabled
-    if (s.noise_enabled) {
         if (s.quality == "GOOD" && s.quality_timer > 30.0) {
             s.quality = "NOISY";
         } else if (s.quality == "NOISY" && s.quality_timer > 60.0) {
@@ -108,9 +109,9 @@ void update_physics(const std::string &device_id, double dt) {
 }
 
 // Helper: get noisy reading, clamped to 0-10V range
-static double get_noisy_reading(State &s, double base) {
+static double get_noisy_reading(State &s, double base, std::size_t channel_index) {
     std::normal_distribution<double> dist(0.0, s.noise_level);
-    double value = base + s.drift_accumulator + dist(s.rng);
+    double value = base + s.drift[channel_index] + dist(s.rng);
     return clamp(value, 0.0, 10.0);  // 0-10V range
 }
 
@@ -249,16 +250,16 @@ std::vector<SignalValue> read_signals(const std::string &device_id, const std::v
 
     for (const auto &id : ids) {
         if (id == kSigVoltageCh1) {
-            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch1_base));
+            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch1_base, 0));
             out.push_back(make_signal_value(id, make_double(value)));
         } else if (id == kSigVoltageCh2) {
-            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch2_base));
+            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch2_base, 1));
             out.push_back(make_signal_value(id, make_double(value)));
         } else if (id == kSigVoltageCh3) {
-            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch3_base));
+            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch3_base, 2));
             out.push_back(make_signal_value(id, make_double(value)));
         } else if (id == kSigVoltageCh4) {
-            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch4_base));
+            const double value = maybe_physics_value(id).value_or(get_noisy_reading(s, s.voltage_ch4_base, 3));
             out.push_back(make_signal_value(id, make_double(value)));
         } else if (id == kSigSensorQuality) {
             out.push_back(make_signal_value(id, make_string(s.quality)));
@@ -287,8 +288,9 @@ CallResult call_function(const std::string &device_id, uint32_t function_id, con
 
         if (channel < 1 || channel > 4) return out_of_range("channel must be 1-4");  // §8.3 [L2]
 
-        // Calibration resets drift for all channels
-        s.drift_accumulator = 0.0;
+        // Calibration zeroes the named channel's drift; quality is per device,
+        // so its timer resets too.
+        s.drift[static_cast<std::size_t>(channel - 1)] = 0.0;
         s.quality_timer = 0.0;
 
         return ok();
@@ -304,7 +306,7 @@ CallResult call_function(const std::string &device_id, uint32_t function_id, con
         if (!enabled) {
             s.quality = "GOOD";
             s.quality_timer = 0.0;
-            s.drift_accumulator = 0.0;
+            s.drift.fill(0.0);
         }
 
         return ok();

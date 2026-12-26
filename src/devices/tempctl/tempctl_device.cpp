@@ -103,21 +103,11 @@ void update_physics(const std::string &device_id, double dt) {
     // Heating strength: each relay adds heating power.
     const int relays_on = (s.relay1 ? 1 : 0) + (s.relay2 ? 1 : 0);
 
-    // Target temperature depends on mode
-    double target = ambient;
-
-    if (s.mode == "closed") {
-        // In closed-loop, pretend relays/power are modulated to move toward
-        // setpoint. We still keep relay states meaningful by modeling a simple
-        // "effective heating".
-        target = s.setpoint_c;
-    } else {
-        // Open loop: target depends on relays being on. (crude but useful)
-        // 0 relays: ambient
-        // 1 relay: ambient + 45C
-        // 2 relays: ambient + 75C
-        target = ambient + (relays_on == 0 ? 0.0 : (relays_on == 1 ? 45.0 : 75.0));
-    }
+    // The relays are the only heat source, in either mode; in closed loop
+    // update_control drives them. 0 relays: ambient; 1 relay: ambient + 45C;
+    // 2 relays: ambient + 75C, so a closed-loop setpoint above that is not
+    // reached.
+    const double target = ambient + (relays_on == 0 ? 0.0 : (relays_on == 1 ? 45.0 : 75.0));
 
     // First-order response
     const double tau = 6.0;  // seconds (time constant)
@@ -129,10 +119,6 @@ void update_physics(const std::string &device_id, double dt) {
 }
 
 void update_control(const std::string &device_id) {
-    if (!g_signal_registry) {
-        return;
-    }
-
     {
         std::lock_guard<std::mutex> lock(g_state_mutex);
         State &s = get_state_unlocked(device_id);
@@ -141,13 +127,17 @@ void update_control(const std::string &device_id) {
         }
     }
 
-    // Read current temperature from signal registry (updated by previous physics
-    // tick). Use tc1_temp as the control input.
-    const std::string temp_signal = device_id + "/tc1_temp";
-    const auto current_temp_opt = g_signal_registry->read_signal(temp_signal);
-    if (!current_temp_opt.has_value()) {
-        // No temperature reading available yet (first tick), leave relays as-is
-        return;
+    // The control input is tc1_temp: from the signal registry when an external
+    // simulation drives it (updated by the previous tick), otherwise the local
+    // physics state, as read_signals reports it.
+    std::optional<double> physics_temp;
+    const std::string temp_signal = device_id + "/" + kSigTc1Temp;
+    if (g_signal_registry && g_signal_registry->is_physics_driven(temp_signal)) {
+        physics_temp = g_signal_registry->read_signal(temp_signal);
+        if (!physics_temp.has_value()) {
+            // No reading from the simulation yet (first tick): leave relays as-is.
+            return;
+        }
     }
 
     std::lock_guard<std::mutex> lock(g_state_mutex);
@@ -156,7 +146,7 @@ void update_control(const std::string &device_id) {
         return;
     }
 
-    const double current_temp = current_temp_opt.value();
+    const double current_temp = physics_temp.value_or(s.tc1_c);
     const double error = s.setpoint_c - current_temp;
     if (error > 10.0) {
         // Far below setpoint: both relays on for stronger heating.
@@ -392,6 +382,12 @@ CallResult call_function(const std::string &device_id, uint32_t function_id, con
         }
         if (mode != "open" && mode != "closed") {
             return bad("mode must be 'open' or 'closed'");
+        }
+        if (s.mode == "closed" && mode == "open") {
+            // The closed-loop controller owned the relays; open loop starts with
+            // them off, so heating only resumes when the host asks for it.
+            s.relay1 = false;
+            s.relay2 = false;
         }
         s.mode = mode;
         return ok();
