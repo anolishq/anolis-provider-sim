@@ -175,8 +175,6 @@ simulation:
                         "physics_bindings is not supported");
 }
 
-// A misspelt type is a config error even under degraded, which otherwise
-// drops a device that fails to initialize and starts without it.
 // A device entry that is not a map keeps its own error; naming the device must
 // not read an id from it (yaml-cpp throws on a scalar).
 TEST(ConfigParserTest, ADeviceEntryThatIsNotAMapKeepsItsError) {
@@ -190,6 +188,8 @@ simulation:
                         "devices[0]: must be a map");
 }
 
+// A misspelt type is a config error even under degraded, which otherwise
+// drops a device that fails to initialize and starts without it.
 TEST(ConfigParserTest, RejectsUnknownDeviceTypeUnderDegraded) {
     const std::string yaml = R"(
 startup_policy: degraded
