@@ -19,7 +19,7 @@
 **Operating Modes:**
 
 - **Open Loop:** Host directly controls relays, temperatures monitored
-- **Closed Loop:** Onboard controller maintains setpoint, host monitors progress
+- **Closed Loop:** Onboard controller maintains setpoint, host monitors progress. The relays are the only heat source, so under `simulation.mode: non_interacting` the reachable range is ambient (23 C) to ambient + 75 C. Switching from closed to open turns both relays off.
 
 **Typical Control Flow:**
 

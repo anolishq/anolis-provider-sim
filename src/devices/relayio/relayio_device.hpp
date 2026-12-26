@@ -15,9 +15,6 @@ using anolis::deviceprovider::v1::Device;
 using anolis::deviceprovider::v1::SignalValue;
 using anolis::deviceprovider::v1::Value;
 
-// Device ID
-constexpr const char *kDeviceId = "relayio0";
-
 // Initialize device state for a specific instance
 void init(const std::string &device_id);
 

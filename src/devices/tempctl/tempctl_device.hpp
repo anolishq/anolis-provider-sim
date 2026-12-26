@@ -16,9 +16,6 @@ using anolis::deviceprovider::v1::Device;
 using anolis::deviceprovider::v1::SignalValue;
 using anolis::deviceprovider::v1::Value;
 
-// Device ID
-constexpr const char *kDeviceId = "tempctl0";
-
 // Configuration parameters
 struct Config {
     std::optional<double> initial_temp;                   // Initial temperature (C)

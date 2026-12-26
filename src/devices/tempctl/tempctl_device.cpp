@@ -33,6 +33,12 @@ static constexpr const char *kSigRelay2State = "relay2_state";
 static constexpr const char *kSigControlMode = "control_mode";
 static constexpr const char *kSigSetpoint = "setpoint";
 
+// Local physics (simulation.mode: non_interacting): temperature levels off at
+// ambient, ambient + 45 C with one relay on, ambient + 75 C with two.
+static constexpr double kAmbientC = 23.0;
+static constexpr double kOneRelayRiseC = 45.0;
+static constexpr double kTwoRelayRiseC = 75.0;
+
 // -----------------------------
 // State
 // -----------------------------
@@ -97,27 +103,13 @@ void update_physics(const std::string &device_id, double dt) {
     std::lock_guard<std::mutex> lock(g_state_mutex);
     State &s = get_state_unlocked(device_id);
 
-    // Ambient temperature
-    const double ambient = 23.0;
-
     // Heating strength: each relay adds heating power.
     const int relays_on = (s.relay1 ? 1 : 0) + (s.relay2 ? 1 : 0);
 
-    // Target temperature depends on mode
-    double target = ambient;
-
-    if (s.mode == "closed") {
-        // In closed-loop, pretend relays/power are modulated to move toward
-        // setpoint. We still keep relay states meaningful by modeling a simple
-        // "effective heating".
-        target = s.setpoint_c;
-    } else {
-        // Open loop: target depends on relays being on. (crude but useful)
-        // 0 relays: ambient
-        // 1 relay: ambient + 45C
-        // 2 relays: ambient + 75C
-        target = ambient + (relays_on == 0 ? 0.0 : (relays_on == 1 ? 45.0 : 75.0));
-    }
+    // The relays are the only heat source, in either mode; in closed loop
+    // update_control drives them. A closed-loop setpoint above ambient + 75 C
+    // is not reached.
+    const double target = kAmbientC + (relays_on == 0 ? 0.0 : (relays_on == 1 ? kOneRelayRiseC : kTwoRelayRiseC));
 
     // First-order response
     const double tau = 6.0;  // seconds (time constant)
@@ -145,6 +137,8 @@ void update_control(const std::string &device_id) {
     // tick). Use tc1_temp as the control input.
     const std::string temp_signal = device_id + "/tc1_temp";
     const auto current_temp_opt = g_signal_registry->read_signal(temp_signal);
+    // Under an external simulation the plateaus below do not apply.
+    const bool local_physics = !g_signal_registry->is_physics_driven(temp_signal);
     if (!current_temp_opt.has_value()) {
         // No temperature reading available yet (first tick), leave relays as-is
         return;
@@ -163,9 +157,10 @@ void update_control(const std::string &device_id) {
         s.relay1 = true;
         s.relay2 = true;
     } else if (error > 2.0) {
-        // Near setpoint but still below: single-stage heating.
+        // Near setpoint but still below: single-stage heating, unless under the
+        // local physics one relay levels off short of the setpoint.
         s.relay1 = true;
-        s.relay2 = false;
+        s.relay2 = local_physics && s.setpoint_c > kAmbientC + kOneRelayRiseC - 2.0;
     } else if (error < -2.0) {
         // Above setpoint: shut both relays off.
         s.relay1 = false;
@@ -392,6 +387,12 @@ CallResult call_function(const std::string &device_id, uint32_t function_id, con
         }
         if (mode != "open" && mode != "closed") {
             return bad("mode must be 'open' or 'closed'");
+        }
+        if (s.mode == "closed" && mode == "open") {
+            // The closed-loop controller owned the relays; open loop starts with
+            // them off, so heating only resumes when the host asks for it.
+            s.relay1 = false;
+            s.relay2 = false;
         }
         s.mode = mode;
         return ok();

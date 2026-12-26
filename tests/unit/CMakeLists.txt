@@ -1,11 +1,15 @@
 add_executable(provider_unit_tests
     config_parser_test.cpp
+    device_physics_test.cpp
     fault_injection_test.cpp
     logger_test.cpp
     ${CMAKE_SOURCE_DIR}/src/config.cpp
     ${CMAKE_SOURCE_DIR}/src/config_schema.cpp
     ${CMAKE_SOURCE_DIR}/src/chaos/fault_injection.cpp
     ${CMAKE_SOURCE_DIR}/src/logging/logger.cpp
+    ${CMAKE_SOURCE_DIR}/src/devices/analogsensor/analogsensor_device.cpp
+    ${CMAKE_SOURCE_DIR}/src/devices/common/signal_registry.cpp
+    ${CMAKE_SOURCE_DIR}/src/devices/tempctl/tempctl_device.cpp
 )
 
 target_include_directories(provider_unit_tests PRIVATE
@@ -14,7 +18,9 @@ target_include_directories(provider_unit_tests PRIVATE
 
 target_link_libraries(provider_unit_tests PRIVATE
     GTest::gtest_main
+    anolis::provider_sdk
     anolis::provider_sdk_config
+    protobuf::libprotobuf
     yaml-cpp::yaml-cpp
 )
 
