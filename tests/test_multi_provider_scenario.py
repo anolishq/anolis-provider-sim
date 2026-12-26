@@ -100,17 +100,23 @@ def _wait_ready_parallel(
         except Exception as exc:
             errors.put((name, exc))
 
-    chamber_t = threading.Thread(target=run, args=("chamber-provider", chamber))
-    extruder_t = threading.Thread(target=run, args=("extruder-provider", extruder))
+    # Daemon threads: a provider that never answers must not keep the
+    # interpreter alive after the timeout is raised.
+    threads = {
+        name: threading.Thread(target=run, args=(name, client), daemon=True)
+        for name, client in (("chamber-provider", chamber), ("extruder-provider", extruder))
+    }
+    for thread in threads.values():
+        thread.start()
 
-    chamber_t.start()
-    extruder_t.start()
+    # One deadline for both joins, so the total wait is timeout_sec.
+    deadline = time.monotonic() + timeout_sec
+    for thread in threads.values():
+        thread.join(timeout=max(0.0, deadline - time.monotonic()))
 
-    chamber_t.join(timeout=timeout_sec)
-    extruder_t.join(timeout=timeout_sec)
-
-    if chamber_t.is_alive() or extruder_t.is_alive():
-        raise RuntimeError(f"wait_ready timed out after {timeout_sec:.1f}s")
+    stalled = [name for name, thread in threads.items() if thread.is_alive()]
+    if stalled:
+        raise RuntimeError(f"wait_ready timed out after {timeout_sec:.1f}s: {', '.join(stalled)}")
 
     if not errors.empty():
         name, exc = errors.get()

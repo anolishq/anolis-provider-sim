@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import socket
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -171,14 +172,57 @@ def resolve_config_path(path: str | Path, root: Path | None = None) -> Path:
     return candidate.resolve()
 
 
+# Port locks taken by find_free_port, held until this process exits.
+_port_locks: list[int] = []
+
+
+def _lock_port(port: int) -> int | None:
+    """Take a non-blocking lock on a per-port file; return its fd, or None if another process holds it."""
+    path = Path(tempfile.gettempdir()) / f"anolis-provider-sim-port-{port}.lock"
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    except OSError:
+        return None
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
 def find_free_port(start: int = 50051, max_tries: int = 10) -> int:
-    """Find a free localhost TCP port in a bounded range."""
+    """Find a free localhost TCP port in a bounded range and reserve it for this process.
+
+    fluxgraph-server binds its port only after this returns and refuses --port 0,
+    so a closed probe alone lets two concurrent runs pick the same port. Each port
+    is therefore also locked through a file in the temp directory, held until this
+    process exits: a second run that shares the temp directory skips it even
+    before the first run's server binds.
+    The probe still catches a port some other program is listening on.
+    """
     for port in range(start, start + max_tries):
+        fd = _lock_port(port)
+        if fd is None:
+            continue
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            # On Linux SO_REUSEADDR lets the probe pass a port in TIME_WAIT,
+            # which fluxgraph-server can bind; on Windows it would let the
+            # probe bind a port in use, so it is left off there.
+            if sys.platform != "win32":
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 sock.bind(("127.0.0.1", port))
-                return port
             except OSError:
+                os.close(fd)
                 continue
+        _port_locks.append(fd)
+        return port
     raise RuntimeError(f"No free ports in range [{start}, {start + max_tries - 1}]")

@@ -82,6 +82,26 @@ Upgrade notes:
   NOISY. It used to reach NOISY and then FAULT in two ticks (#141).
 - `calibrate_channel` zeroes the drift of the channel it names only; it
   reset all four (#141).
+- The multi-provider FluxGraph scenario waits at most its stated timeout for
+  both providers to become ready, and names the ones that did not. It joined
+  each provider's thread with the full timeout in turn, so it could wait
+  twice as long and report the single timeout; the threads are now daemon
+  threads, so a provider that never answers cannot keep the script alive.
+- Concurrent FluxGraph test runs that share a temp directory no longer pick
+  the same port. The test helper closed its probe socket before
+  `fluxgraph-server` bound the port, and `fluxgraph-server` refuses
+  `--port 0`, so it now also holds a per-port lock file in the temp directory
+  until the run exits. On Windows the probe no longer sets `SO_REUSEADDR`,
+  which there lets it bind a port in use.
+
+### CI
+
+- `version-sync` checks that the FluxGraph release in the `CMakeLists.txt`
+  FetchContent tarball matches the `ref` in `.ci/dependency-pins.yml`, the
+  one the Linux FluxGraph lane builds `fluxgraph-server` from. Nothing
+  checked that the two hand-kept pins agreed.
+- The ThreadSanitizer job is named `ThreadSanitizer (Ubuntu)`; its name said
+  Ubuntu 24.04 while it ran on `ubuntu-26.04`.
 
 ## [0.4.0] - 2026-12-20
 
