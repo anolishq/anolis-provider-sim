@@ -34,7 +34,7 @@ Upgrade notes:
   `max_speed: "3000"` is refused.
 - Under `simulation.mode: non_interacting`, a closed-loop `tempctl` heats
   only through its relays, so it holds a setpoint up to ambient + 75 C
-  (98 C) and no higher. It used to reach any setpoint with the relays off.
+  (98 C) and no higher. It used to reach any setpoint whatever its relays did.
 
 ### Fixed
 

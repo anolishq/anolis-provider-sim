@@ -160,13 +160,17 @@ TEST(TempctlPhysicsTest, ClosedLoopSetpointAboveRelayHeatingIsNotReached) {
     EXPECT_GT(tc1(dev), 90.0);
 }
 
-// #141: leaving closed loop turns the relays the controller had on off.
 // Under simulation.mode: sim, FluxGraph drives tc1_temp, and the local
 // plateaus do not apply: within 10 C of the setpoint the controller stays on
 // one relay, as it always did.
 TEST(TempctlPhysicsTest, ExternalSimulationKeepsSingleStageNearTheSetpoint) {
     sim_coordination::SignalRegistry registry;
-    sim_devices::g_signal_registry = &registry;
+    struct Installed {
+        explicit Installed(sim_coordination::SignalRegistry &r) { sim_devices::g_signal_registry = &r; }
+        ~Installed() { sim_devices::g_signal_registry = nullptr; }
+        Installed(const Installed &) = delete;
+        Installed &operator=(const Installed &) = delete;
+    } installed(registry);
     const std::string dev = "tempctl_external";
     tempctl::init(dev);
     set_mode(dev, "closed");
@@ -176,9 +180,9 @@ TEST(TempctlPhysicsTest, ExternalSimulationKeepsSingleStageNearTheSetpoint) {
     tempctl::update_control(dev);
     EXPECT_TRUE(relay(dev, 1));
     EXPECT_FALSE(relay(dev, 2));
-    sim_devices::g_signal_registry = nullptr;
 }
 
+// #141: leaving closed loop turns the relays the controller had on off.
 TEST(TempctlPhysicsTest, ClosedToOpenTurnsTheRelaysOff) {
     LocalRegistry registry;
     const std::string dev = "tempctl_mode_switch";
