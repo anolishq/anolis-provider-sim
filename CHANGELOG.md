@@ -69,11 +69,11 @@ Upgrade notes:
   longer sets `relay_count` and `channel_count`, which did nothing.
 - The `non_interacting` example gives the motor time constant as 0.8 s, the
   value `motorctl` uses; its comment said 2 s.
-- A closed-loop `tempctl` under `simulation.mode: non_interacting` runs its
-  controller: the relays switch, and they are what heat (#141). The
-  controller read the temperature only from an external simulation, so it
-  never ran, and the local physics drove the temperature to the setpoint
-  with the relays off.
+- A closed-loop `tempctl` under `simulation.mode: non_interacting` heats
+  through its relays (#141). The local physics drove the temperature to the
+  setpoint whatever the relays did, so the controller's relay switching had
+  no effect. Near a setpoint above what one relay reaches (68 C), the
+  controller now keeps both relays on, so it holds setpoints up to 98 C.
 - Switching a `tempctl` from closed to open turns both relays off. The
   relays the controller had on stayed on and heated past the setpoint
   (#141).

@@ -1,16 +1,18 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "devices/analogsensor/analogsensor_device.hpp"
 #include "devices/common/device_manager.hpp"
+#include "devices/common/signal_registry.hpp"
 #include "devices/tempctl/tempctl_device.hpp"
 
 // The device modules read the provider's signal registry through this pointer,
-// which device_manager.cpp defines. Null is the local (non_interacting) case:
-// no external simulation drives any signal.
+// which device_manager.cpp defines; tests that need it install one.
 namespace sim_devices {
 sim_coordination::SignalRegistry *g_signal_registry = nullptr;
 }  // namespace sim_devices
@@ -62,7 +64,33 @@ Value read_one(const std::vector<sim_devices::SignalValue> &values, const std::s
     return Value{};
 }
 
-double tc1(const std::string &dev) { return read_one(tempctl::read_signals(dev, {"tc1_temp"}), "tc1_temp").double_value(); }
+double tc1(const std::string &dev) {
+    return read_one(tempctl::read_signals(dev, {"tc1_temp"}), "tc1_temp").double_value();
+}
+
+// The registry as initialize_physics sets it up under simulation.mode:
+// non_interacting: nothing is physics-driven, so a read falls through to the
+// device's own signal, here tempctl's.
+class LocalRegistry {
+public:
+    LocalRegistry() {
+        registry_.set_device_reader([](const std::string &path) -> std::optional<double> {
+            const auto slash = path.find('/');
+            const auto values = tempctl::read_signals(path.substr(0, slash), {path.substr(slash + 1)});
+            if (values.empty() || values[0].value().type() != ValueType::VALUE_TYPE_DOUBLE) {
+                return std::nullopt;
+            }
+            return values[0].value().double_value();
+        });
+        sim_devices::g_signal_registry = &registry_;
+    }
+    ~LocalRegistry() { sim_devices::g_signal_registry = nullptr; }
+    LocalRegistry(const LocalRegistry &) = delete;
+    LocalRegistry &operator=(const LocalRegistry &) = delete;
+
+private:
+    sim_coordination::SignalRegistry registry_;
+};
 
 bool relay(const std::string &dev, int index) {
     const std::string id = "relay" + std::to_string(index) + "_state";
@@ -83,27 +111,43 @@ void set_setpoint(const std::string &dev, double value) {
     ASSERT_EQ(tempctl::call_function(dev, 2, {{"value", double_value(value)}}).code, Status::CODE_OK);
 }
 
-// #141: in closed loop the controller drives the relays, and the relays are
-// what heat. With the relays held off nothing may heat, whatever the setpoint.
-TEST(TempctlPhysicsTest, ClosedLoopHeatsThroughTheRelays) {
-    const std::string dev = "tempctl_closed";
+// #141: in closed loop the relays are what heat; the controller switches them
+// to hold the setpoint. One relay levels off at 68 C, so above that the
+// controller keeps both on until it is near the setpoint.
+class TempctlHoldTest : public ::testing::TestWithParam<double> {};
+
+TEST_P(TempctlHoldTest, ClosedLoopHoldsTheSetpointThroughTheRelays) {
+    LocalRegistry registry;
+    const double setpoint = GetParam();
+    const std::string dev = "tempctl_hold_" + std::to_string(static_cast<int>(setpoint));
     tempctl::init(dev);
     set_mode(dev, "closed");
-    set_setpoint(dev, 60.0);
+    set_setpoint(dev, setpoint);
 
     tick_tempctl(dev, 0.1);
-    EXPECT_TRUE(relay(dev, 1)) << "25 C is far below 60 C: the controller turns relay 1 on";
-    EXPECT_TRUE(relay(dev, 2)) << "25 C is far below 60 C: the controller turns relay 2 on";
+    EXPECT_TRUE(relay(dev, 1)) << "25 C is far below the setpoint: relay 1 on";
+    EXPECT_TRUE(relay(dev, 2)) << "25 C is far below the setpoint: relay 2 on";
 
+    // 60 s is ten time constants; then the controller holds the setpoint
+    // within its 2 C dead band, plus one tick of overshoot.
     for (int i = 0; i < 600; ++i) {
         tick_tempctl(dev, 0.1);
     }
-    // Bang-bang control around 60 C with a 2 C dead band; 60 s is ten time
-    // constants, so the temperature is held near the setpoint.
-    EXPECT_NEAR(tc1(dev), 60.0, 6.0);
+    double lo = tc1(dev);
+    double hi = lo;
+    for (int i = 0; i < 300; ++i) {
+        tick_tempctl(dev, 0.1);
+        lo = std::min(lo, tc1(dev));
+        hi = std::max(hi, tc1(dev));
+    }
+    EXPECT_GT(lo, setpoint - 3.5);
+    EXPECT_LT(hi, setpoint + 3.5);
 }
 
+INSTANTIATE_TEST_SUITE_P(Setpoints, TempctlHoldTest, ::testing::Values(40.0, 60.0, 72.0, 80.0, 95.0));
+
 TEST(TempctlPhysicsTest, ClosedLoopSetpointAboveRelayHeatingIsNotReached) {
+    LocalRegistry registry;
     const std::string dev = "tempctl_unreachable";
     tempctl::init(dev);
     set_mode(dev, "closed");
@@ -117,7 +161,26 @@ TEST(TempctlPhysicsTest, ClosedLoopSetpointAboveRelayHeatingIsNotReached) {
 }
 
 // #141: leaving closed loop turns the relays the controller had on off.
+// Under simulation.mode: sim, FluxGraph drives tc1_temp, and the local
+// plateaus do not apply: within 10 C of the setpoint the controller stays on
+// one relay, as it always did.
+TEST(TempctlPhysicsTest, ExternalSimulationKeepsSingleStageNearTheSetpoint) {
+    sim_coordination::SignalRegistry registry;
+    sim_devices::g_signal_registry = &registry;
+    const std::string dev = "tempctl_external";
+    tempctl::init(dev);
+    set_mode(dev, "closed");
+    set_setpoint(dev, 230.0);
+    registry.write_signal(dev + "/tc1_temp", 225.0);  // marks it physics-driven
+
+    tempctl::update_control(dev);
+    EXPECT_TRUE(relay(dev, 1));
+    EXPECT_FALSE(relay(dev, 2));
+    sim_devices::g_signal_registry = nullptr;
+}
+
 TEST(TempctlPhysicsTest, ClosedToOpenTurnsTheRelaysOff) {
+    LocalRegistry registry;
     const std::string dev = "tempctl_mode_switch";
     tempctl::init(dev);
     set_mode(dev, "closed");
