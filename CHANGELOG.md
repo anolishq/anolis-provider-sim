@@ -66,6 +66,11 @@ Upgrade notes:
   longer sets `relay_count` and `channel_count`, which did nothing.
 - The `non_interacting` example gives the motor time constant as 0.8 s, the
   value `motorctl` uses; its comment said 2 s.
+- The multi-provider FluxGraph scenario waits at most its stated timeout for
+  both providers to become ready, and names the ones that did not. It joined
+  each provider's thread with the full timeout in turn, so it could wait
+  twice as long and report the single timeout; the threads are now daemon
+  threads, so a provider that never answers cannot keep the script alive.
 
 ## [0.4.0] - 2026-12-20
 
