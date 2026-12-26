@@ -71,6 +71,11 @@ Upgrade notes:
   each provider's thread with the full timeout in turn, so it could wait
   twice as long and report the single timeout; the threads are now daemon
   threads, so a provider that never answers cannot keep the script alive.
+- Concurrent FluxGraph test runs on one host no longer pick the same port.
+  The test helper closed its probe socket before `fluxgraph-server` bound the
+  port, and `fluxgraph-server` refuses `--port 0`, so it now also holds a
+  per-port lock file in the temp directory until the run exits. The probe no
+  longer sets `SO_REUSEADDR`, which on Windows lets it bind a port in use.
 
 ## [0.4.0] - 2026-12-20
 
