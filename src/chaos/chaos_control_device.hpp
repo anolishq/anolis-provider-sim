@@ -10,8 +10,10 @@
 #include <string>
 #include <vector>
 
+#include "anolis/deviceprovider/v1/telemetry.pb.h"
+#include "anolis/deviceprovider/v1/types.pb.h"
+#include "anolis/deviceprovider/v1/value.pb.h"
 #include "devices/common/device_common.hpp"
-#include "protocol.pb.h"
 
 namespace sim_devices {
 namespace chaos_control {

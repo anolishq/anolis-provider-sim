@@ -30,8 +30,8 @@
 #include <string>
 #include <vector>
 
+#include "anolis/deviceprovider/v1/envelope.pb.h"
 #include "config.hpp"
-#include "protocol.pb.h"
 
 namespace sim_devices {
 

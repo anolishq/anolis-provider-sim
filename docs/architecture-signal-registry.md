@@ -38,7 +38,7 @@ or `RemoteEngine` with `FluxGraphAdapter` (`mode=sim`). In `mode=inert`,
 value; the ticker, not the engine, talks to the `SignalRegistry`. The
 `SimulationEngine` interface, `RemoteEngine` and the FluxGraph adapter carry no
 ADPP types. `LocalEngine` includes device headers that pull in the ADPP
-protobuf (`protocol.pb.h`).
+protobuf (`anolis/deviceprovider/v1/*.pb.h`).
 
 **Signal flow (each tick):**
 

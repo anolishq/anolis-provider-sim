@@ -13,10 +13,12 @@
 #include <string>
 #include <vector>
 
+#include "anolis/deviceprovider/v1/telemetry.pb.h"
+#include "anolis/deviceprovider/v1/types.pb.h"
+#include "anolis/deviceprovider/v1/value.pb.h"
 #include "config.hpp"
 #include "devices/common/device_common.hpp"
 #include "devices/common/signal_registry.hpp"
-#include "protocol.pb.h"
 #include "simulation/simulation_engine.hpp"
 
 namespace sim_devices {
