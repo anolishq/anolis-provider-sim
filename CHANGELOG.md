@@ -13,6 +13,13 @@ commit messages only.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+0.5.0 is a minor release because configs it used to accept are refused, a
+closed-loop `tempctl` under `non_interacting` behaves differently, and the
+provider now runs on SDK 0.9.0's threaded run loop and advertises capability
+`will`. The upgrade notes below list each change.
+
 Upgrade notes:
 
 - A config that carries `devices[].physics_bindings` no longer loads in any
