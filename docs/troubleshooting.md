@@ -31,7 +31,7 @@ Common ones:
 | `simulation.mode: invalid value '…'; valid values: non_interacting, inert, sim` | Use one of the listed modes. |
 | `simulation.tick_rate_hz: is not valid when mode is 'inert'` | Remove the key. [Configuration](configuration.md) has a table of the keys each mode takes. |
 | `simulation.tick_rate_hz: must be <= 1000` | Use a rate from 0.1 to 1000. |
-| `simulation.noise_enabled: simulation.noise_enabled is no longer supported` | Remove the key. `update_rate_hz` was removed too. |
+| `simulation.update_rate_hz: unknown key` | Remove the key. [Configuration](configuration.md) lists the keys `simulation` takes. `noise_enabled` and `update_rate_hz`, removed before 0.1.0, are refused this way. |
 | `devices[1].id: duplicate id '…'` | Give each device its own id. |
 | `devices[0].id: devices[].id 'chaos_control' is reserved and cannot be configured explicitly` | Rename the device. `chaos_control` is always served. |
 | `devices[1].type: invalid value 'tempctrl'; valid values: tempctl, motorctl, relayio, analogsensor (device 'chamber')` | Use one of the listed types. |

@@ -13,6 +13,15 @@ commit messages only.
 
 ## [Unreleased]
 
+### Changed
+
+- `simulation.noise_enabled` and `simulation.update_rate_hz` are refused as
+  unknown keys, like any key `simulation` does not take:
+  `simulation.update_rate_hz: unknown key`. The message used to be
+  `simulation.update_rate_hz is no longer supported`. Both keys have been
+  refused since before 0.1.0, so a config that loads today is unaffected
+  (anolishq/.github#205).
+
 ## [0.5.0] - 2026-12-27
 
 0.5.0 is a minor release because configs it used to accept are refused, a

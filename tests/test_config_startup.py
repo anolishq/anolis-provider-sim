@@ -115,28 +115,6 @@ def test_reserved_chaos_control_id(provider_exe: Path) -> None:
         )
 
 
-def test_deprecated_simulation_key(provider_exe: Path) -> None:
-    with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
-        cfg = write_config(
-            Path(td),
-            "deprecated-sim-key.yaml",
-            """
-            devices:
-              - id: tempctl0
-                type: tempctl
-            simulation:
-              mode: non_interacting
-              tick_rate_hz: 10.0
-              update_rate_hz: 20.0
-            """,
-        )
-        expect_startup_failure(
-            provider_exe,
-            cfg,
-            ["simulation.update_rate_hz is no longer supported"],
-        )
-
-
 def test_ambient_path_requires_temp(provider_exe: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
         cfg = write_config(
