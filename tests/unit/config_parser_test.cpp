@@ -103,19 +103,6 @@ simulation:
                         "duplicate id");
 }
 
-TEST(ConfigParserTest, RejectsDeprecatedSimulationKey) {
-    expect_config_error(R"(
-devices:
-  - id: tempctl0
-    type: tempctl
-simulation:
-  mode: non_interacting
-  tick_rate_hz: 10.0
-  update_rate_hz: 20.0
-)",
-                        "simulation.update_rate_hz is no longer supported");
-}
-
 TEST(ConfigParserTest, RejectsUnknownSimulationKey) {
     expect_config_error(R"(
 devices:

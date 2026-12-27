@@ -115,28 +115,6 @@ def test_reserved_chaos_control_id(provider_exe: Path) -> None:
         )
 
 
-def test_deprecated_simulation_key(provider_exe: Path) -> None:
-    with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
-        cfg = write_config(
-            Path(td),
-            "deprecated-sim-key.yaml",
-            """
-            devices:
-              - id: tempctl0
-                type: tempctl
-            simulation:
-              mode: non_interacting
-              tick_rate_hz: 10.0
-              update_rate_hz: 20.0
-            """,
-        )
-        expect_startup_failure(
-            provider_exe,
-            cfg,
-            ["simulation.update_rate_hz is no longer supported"],
-        )
-
-
 def test_ambient_path_requires_temp(provider_exe: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="provider-sim-cfg-") as td:
         cfg = write_config(
@@ -418,7 +396,6 @@ def main() -> int:
             "duplicate_device_id",
             "reserved_chaos_control_id",
             "unknown_simulation_key",
-            "deprecated_simulation_key",
             "ambient_signal_requires_temp",
             "strict_startup_abort",
             "help_lists_every_flag",
@@ -439,7 +416,6 @@ def main() -> int:
         "duplicate_device_id": lambda: test_duplicate_device_id(provider_exe),
         "reserved_chaos_control_id": lambda: test_reserved_chaos_control_id(provider_exe),
         "unknown_simulation_key": lambda: test_unknown_simulation_key(provider_exe),
-        "deprecated_simulation_key": lambda: test_deprecated_simulation_key(provider_exe),
         "ambient_signal_requires_temp": lambda: test_ambient_path_requires_temp(provider_exe),
         "strict_startup_abort": lambda: test_strict_startup_abort(provider_exe),
         "help_lists_every_flag": lambda: test_help_lists_every_flag(provider_exe),

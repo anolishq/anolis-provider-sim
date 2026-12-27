@@ -109,8 +109,6 @@ cfg::Schema build_schema() {
                         .forbid("ambient_temp_c")
                         .forbid("ambient_signal_path"));
     simulation.when("mode", "sim", cfg::When().require("tick_rate_hz").require("physics_config"));
-    simulation.deprecated_key("noise_enabled", "simulation.noise_enabled is no longer supported");
-    simulation.deprecated_key("update_rate_hz", "simulation.update_rate_hz is no longer supported");
 
     // Faults switched on from config (anolis-provider-sim#198), for measuring
     // how the runtime sees a stalled, slow or silent provider. Each one is off

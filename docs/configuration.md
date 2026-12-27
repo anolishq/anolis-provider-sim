@@ -90,7 +90,6 @@ Additional notes:
 - `tick_rate_hz` range: `[0.1, 1000.0]`
 - `physics_config` is resolved relative to the provider config file directory
 - `sim` mode requires a FluxGraph-enabled build (`ENABLE_FLUXGRAPH=ON`)
-- Removed keys (hard errors): `noise_enabled`, `update_rate_hz`
 
 ### `faults` (optional)
 
