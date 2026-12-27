@@ -11,7 +11,8 @@ The shared harness under `tests/support/` centralizes process lifecycle, ADPP fr
 - `support/env.py`: executable/config/build-dir/port resolution helpers.
 - `support/proto_bootstrap.py`: canonical `protocol_pb2` import bootstrap and remediation messaging.
 - `support/process.py`: process lifecycle and output-tail capture utilities.
-- `support/framed_client.py`: ADPP stdio framed client and value builders.
+- `support/framed_client.py`: ADPP stdio framed client and value builders; `QueuedAdppClient`
+  sends without waiting and takes replies with a timeout.
 - `support/assertions.py`: status/signal assertion helpers.
 
 ## Test Authoring Rules
@@ -38,6 +39,8 @@ Targeted suites:
 - `adpp`: protocol surface integration checks
 - `multi`: multi-instance behavior
 - `fault`: chaos fault-injection behavior (including invalid-input validation)
+  and the config faults (`tests/test_config_faults.py`: wedged handler, slow device,
+  dropped responses, and heartbeat replies past a wedged handler with capability will)
 - `fluxgraph`: FluxGraph integration scenarios (FluxGraph-enabled builds only)
 
 Direct script invocation requires generated Python protobuf bindings (`protocol_pb2.py`) in the chosen build directory.

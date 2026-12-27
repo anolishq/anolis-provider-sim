@@ -92,6 +92,62 @@ Additional notes:
 - `sim` mode requires a FluxGraph-enabled build (`ENABLE_FLUXGRAPH=ON`)
 - Removed keys (hard errors): `noise_enabled`, `update_rate_hz`
 
+### `faults` (optional)
+
+Faults fixed at start-up, for measuring how the runtime sees a provider that
+stalls, slows down or goes silent (controller-loss stage 1,
+anolishq/anolis#985). Each one is off unless its section is present, and a
+config without `faults` runs exactly as before. They work with and without
+capability will. The `chaos_control` device changes faults at run time
+instead; these act where it cannot reach, such as a handler that blocks every
+request behind it.
+
+<!-- validate: none -->
+
+```yaml
+faults:
+  wedged_handler:
+    device: tempctl0   # required: a configured device
+    operation: call    # call | read (default: call)
+    after: 0           # matching requests answered first (default: 0)
+    hold_ms: 0         # 0: until the provider's input ends (default); else ms, up to 86400000
+  slow_device:
+    latency_ms: 250    # required, 1 to 600000
+    device: tempctl0   # optional: every device when absent
+    operations: [call, read]  # optional: both when absent
+  dropped_responses:
+    kinds: [read_signals, heartbeat]  # required
+    every_nth: 1       # drop the Nth, 2Nth, ... request of those kinds (default: 1, all)
+```
+
+- **`wedged_handler`** blocks one call or read on `device`: the first matching
+  request after `after` matching ones. The SDK runs requests one at a time on
+  its device executor thread, so every request behind it waits, as behind a
+  handler stuck on a hung bus. With `hold_ms: 0` it holds until the session
+  ends: at end of input, at a frame the SDK refuses, or at a failed write to
+  stdout. Otherwise it holds for `hold_ms`, or until the session ends if that
+  comes first. Once released, the request completes normally and the
+  provider exits with the SDK's code: 0 at EOF, 2 or 3 after a refused
+  frame, 5 after a failed write. With capability will, SetWill and Heartbeat are answered on the
+  SDK's reading thread and silence is timed on its own thread, so a wedged
+  handler delays neither.
+- **`slow_device`** sleeps `latency_ms` before each matching call or read, on
+  the executor thread, so the requests behind it wait too.
+- **`dropped_responses`** handles the request and discards its response
+  whole, so the runtime sees a timeout with the framing intact. Requests of
+  the listed `kinds` are counted in arrival order, and every `every_nth` one
+  is dropped. A dropped call still runs: its effect is real, and only the
+  reply is lost. A reply is matched to its request by `request_id`, so this
+  assumes ids are unique, as the runtime's are; with a reused id the wrong
+  reply, even Hello's, could be dropped. `kinds` is any of `wait_ready`, `list_devices`,
+  `describe_device`, `read_signals`, `call`, `get_health`, `set_will` and
+  `heartbeat`. A dropped `heartbeat` reply loses any loss report it carried;
+  `set_will` and `heartbeat` are dropped only when listed. `hello` cannot be
+  dropped: a provider that never answers Hello tells the runtime nothing a
+  crash would not.
+
+Each fault logs a `[WARN]` line to stderr at start-up and when it acts.
+
 ## Example Configs In-Repo
 
 Default provider config:

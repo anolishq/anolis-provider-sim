@@ -81,6 +81,69 @@ void name_devices(std::vector<sdkcfg::ValidationError> &errors, const YAML::Node
     }
 }
 
+FaultOperation parse_fault_operation(const std::string &text) {
+    return text == "read" ? FaultOperation::Read : FaultOperation::Call;  // the schema allows only these two
+}
+
+// A fault names a device by id; the schema cannot see the device list, so a
+// device that is not configured is refused here.
+void require_configured_device(const std::string &device_id, const std::vector<DeviceSpec> &devices,
+                               const std::string &key, const std::string &path) {
+    for (const auto &device : devices) {
+        if (device.id == device_id) {
+            return;
+        }
+    }
+    throw std::runtime_error(
+        std::format("[CONFIG] Invalid config '{}':\n  {}: device '{}' is not configured", path, key, device_id));
+}
+
+// Runs after validation, so types, ranges and enums hold here.
+FaultsConfig parse_faults(const YAML::Node &faults, const std::vector<DeviceSpec> &devices, const std::string &path) {
+    FaultsConfig out;
+    if (!faults.IsDefined() || !faults.IsMap()) {
+        return out;
+    }
+
+    if (const YAML::Node node = faults["wedged_handler"]; node.IsDefined()) {
+        WedgedHandlerFault fault;
+        fault.device_id = sdkcfg::as_string(node["device"]).value_or("");
+        require_configured_device(fault.device_id, devices, "faults.wedged_handler.device", path);
+        fault.operation = parse_fault_operation(sdkcfg::as_string(node["operation"]).value_or("call"));
+        fault.after = sdkcfg::as_int64(node["after"]).value_or(0);
+        fault.hold_ms = sdkcfg::as_int64(node["hold_ms"]).value_or(0);
+        out.wedged_handler = fault;
+    }
+
+    if (const YAML::Node node = faults["slow_device"]; node.IsDefined()) {
+        SlowDeviceFault fault;
+        fault.latency_ms = sdkcfg::as_int64(node["latency_ms"]).value_or(0);
+        fault.device_id = sdkcfg::as_string(node["device"]);
+        if (fault.device_id) {
+            require_configured_device(*fault.device_id, devices, "faults.slow_device.device", path);
+        }
+        if (const YAML::Node ops = node["operations"]; ops.IsDefined() && ops.IsSequence()) {
+            fault.calls = false;
+            fault.reads = false;
+            for (const auto &op : ops) {
+                (parse_fault_operation(op.Scalar()) == FaultOperation::Read ? fault.reads : fault.calls) = true;
+            }
+        }
+        out.slow_device = fault;
+    }
+
+    if (const YAML::Node node = faults["dropped_responses"]; node.IsDefined()) {
+        DroppedResponsesFault fault;
+        for (const auto &kind : node["kinds"]) {
+            fault.kinds.push_back(kind.Scalar());
+        }
+        fault.every_nth = sdkcfg::as_int64(node["every_nth"]).value_or(1);
+        out.dropped_responses = fault;
+    }
+
+    return out;
+}
+
 }  // namespace
 
 ProviderConfig load_config(const std::string &path) {
@@ -147,6 +210,8 @@ ProviderConfig load_config(const std::string &path) {
     if (const auto ambient_signal = sdkcfg::as_string(simulation["ambient_signal_path"])) {
         config.ambient_signal_path = *ambient_signal;
     }
+
+    config.faults = parse_faults(yaml["faults"], config.devices, path);
 
     return config;
 }

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import queue
 import struct
 import subprocess
+import threading
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -166,6 +168,72 @@ class AdppClient:
                 terminate_process(self.process, timeout=timeout)
 
         self.stderr_capture.stop()
+
+
+class QueuedAdppClient(AdppClient):
+    """ADPP client that reads responses on a background thread.
+
+    Requests can be sent without waiting for their reply, and replies are
+    taken with a timeout, so a test can see a reply that never comes, or one
+    that overtakes another (a Heartbeat reply past a blocked call).
+    """
+
+    def __init__(self, protocol: ModuleType, exe_path: Path, config_path: Path):
+        super().__init__(protocol, exe_path, config_path)
+        self._responses: queue.Queue[Any] = queue.Queue()
+        self._reader = threading.Thread(target=self._read_responses, daemon=True)
+        self._reader.start()
+
+    def _read_responses(self) -> None:
+        try:
+            while True:
+                (length,) = struct.unpack("<I", self._read_exact(4))
+                response = self.protocol.Response()
+                response.ParseFromString(self._read_exact(length))
+                self._responses.put(response)
+        except RuntimeError:
+            return  # stdout closed
+
+    def new_request(self) -> Any:
+        return self.protocol.Request(request_id=self._request_id())
+
+    def send(self, request: Any) -> int:
+        """Write one request frame; return its request_id."""
+        stdin = self.process.stdin
+        if stdin is None:
+            raise RuntimeError("Provider stdin stream unavailable")
+        payload = request.SerializeToString()
+        stdin.write(struct.pack("<I", len(payload)) + payload)
+        stdin.flush()
+        return int(request.request_id)
+
+    def next_response(self, timeout: float) -> Any | None:
+        """The next response in arrival order, or None after `timeout` seconds."""
+        try:
+            return self._responses.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def send_request(self, request: Any) -> Any:
+        request_id = self.send(request)
+        response = self.next_response(timeout=10.0)
+        if response is None:
+            raise RuntimeError(f"no response to request {request_id} within 10 s\n{self.output_tail(100)}")
+        if response.request_id != request_id:
+            raise RuntimeError(f"response for request {response.request_id}, expected {request_id}")
+        return response
+
+    def set_will_observe(self, generation: int, heartbeat_timeout_ms: int) -> Any:
+        request = self.new_request()
+        request.set_will.generation = generation
+        request.set_will.regime = self.protocol.REGIME_OBSERVE
+        request.set_will.heartbeat_timeout_ms = heartbeat_timeout_ms
+        return self.send_request(request)
+
+    def heartbeat_request(self) -> Any:
+        request = self.new_request()
+        request.heartbeat.SetInParent()
+        return request
 
 
 def make_string_value(protocol: ModuleType, value: str) -> Any:

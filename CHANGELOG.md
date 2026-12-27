@@ -35,9 +35,48 @@ Upgrade notes:
 - Under `simulation.mode: non_interacting`, a closed-loop `tempctl` heats
   only through its relays, so it holds a setpoint up to ambient + 75 C
   (98 C) and no higher. It used to reach any setpoint whatever its relays did.
+- Hello advertises `supports_will = "true"`, and SetWill and Heartbeat are
+  answered instead of `CODE_UNIMPLEMENTED`. A runtime that sends neither
+  sees no other change.
+- The provider SDK now reads requests on one thread and runs them on another,
+  so a provider whose stdout breaks exits with code 5 on its next input or at
+  EOF rather than at once.
+
+### Added
+
+- Capability `will`, observe regime (ADPP semantics §13, provisional; #198,
+  anolishq/anolis#985). The SDK times the runtime's heartbeat silence and
+  reports a loss in the next Heartbeat reply; sim revokes and runs nothing,
+  and its actuation is unchanged. `config/conformance.toml` lists
+  `capabilities = ["will"]` and a `[deadline_probe]` (`tempctl0`
+  `set_setpoint`, signal `setpoint`).
+- Faults switched on from config, under an optional `faults` section, each
+  off unless present (#198): `wedged_handler` blocks one call or read on a
+  device until stdin closes or for `hold_ms`; `slow_device` adds a fixed
+  latency to calls and/or reads; `dropped_responses` handles every Nth
+  request of the listed kinds and discards its response whole, so the
+  runtime sees a timeout with the framing intact. A dropped call still runs.
+  Heartbeat and SetWill replies are dropped only when `kinds` lists them.
+  They work with and without capability `will`, and with it a wedged handler
+  delays neither Heartbeat replies nor the silence timer. See
+  `docs/configuration.md`.
+
+### Changed
+
+- anolis-provider-sdk 0.7.0 -> 0.9.0, which carries the observe regime
+  (anolis-provider-sdk#111). The SDK runs every
+  `ProviderRuntime` method and the `on_wait_ready` hook, which starts the
+  physics ticker, on one executor thread instead of the main thread; an
+  exception from them ends the process with `std::terminate`, as an uncaught
+  one did before.
+- The Python test dependency anolis-protocol 1.3.0 -> 1.11.0, for the `will`
+  messages the config-fault tests send.
 
 ### Fixed
 
+- sim's log lines no longer set `std::cerr`'s fill and width, which the
+  provider SDK's logger sets under its own lock from its own threads; the
+  two raced under ThreadSanitizer (#198).
 - `devices[].physics_bindings` is refused in every mode (#138). Nothing has
   ever read it: under `simulation.mode: sim` it passed `--check-config` and
   had no effect, and outside sim it was refused as mode-specific.
@@ -96,6 +135,8 @@ Upgrade notes:
 
 ### CI
 
+- The conformance lane runs the anolis-protocol 1.11.0 harness, will tests
+  included (66 passed; the same 3 skips as under 1.10.0).
 - `version-sync` checks that the FluxGraph release in the `CMakeLists.txt`
   FetchContent tarball matches the `ref` in `.ci/dependency-pins.yml`, the
   one the Linux FluxGraph lane builds `fluxgraph-server` from. Nothing

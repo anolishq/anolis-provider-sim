@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -17,6 +18,7 @@
 
 #include "anolis/provider_sdk/config.hpp"
 #include "anolis/provider_sdk/runtime.hpp"
+#include "chaos/configured_faults.hpp"
 #include "config.hpp"
 #include "config_schema.hpp"
 #include "core/sim_provider_runtime.hpp"
@@ -239,7 +241,36 @@ int main(int argc, char **argv) {
     // codes; sim supplies the device/inventory/readiness seam + the physics
     // lifecycle hooks. on_wait_ready starts the ticker (same ordering as before);
     // on_shutdown tears it down on every loop exit (was PhysicsShutdownGuard).
-    anolis_provider_sim::SimProviderRuntime sim_runtime(init_report);
+    // Config faults (faults:) wrap stdin and stdout only when one needs it, so
+    // without them the loop runs on std::cin and std::cout as before.
+    sim_devices::ConfiguredFaults faults(config.faults);
+    std::optional<sim_devices::FaultInputTap> input_tap;
+    std::optional<sim_devices::FaultOutputFilter> output_filter;
+    std::istream tapped_input(nullptr);
+    std::ostream filtered_output(nullptr);
+    std::istream *input = &std::cin;
+    std::ostream *output = &std::cout;
+    if (faults.needs_input_tap()) {
+        input_tap.emplace(std::cin.rdbuf(), faults);
+        tapped_input.rdbuf(&*input_tap);
+        input = &tapped_input;
+    }
+    if (faults.needs_output_filter()) {
+        output_filter.emplace(std::cout.rdbuf(), faults);
+        filtered_output.rdbuf(&*output_filter);
+        output = &filtered_output;
+    }
+    if (config.faults.wedged_handler || config.faults.slow_device || config.faults.dropped_responses) {
+        PSIM_LOG_WARN("Main",
+                      std::format("CONFIG FAULTS: wedged_handler={} slow_device={} dropped_responses={}",
+                                  config.faults.wedged_handler.has_value(), config.faults.slow_device.has_value(),
+                                  config.faults.dropped_responses.has_value()));
+    }
+
+    // The SDK runs every request but SetWill and Heartbeat on its executor
+    // thread, so start_physics (from on_wait_ready) starts the ticker from
+    // there; on_shutdown runs on this thread after the executor has finished.
+    anolis_provider_sim::SimProviderRuntime sim_runtime(init_report, &faults);
     anolis::provider_sdk::LifecycleHooks hooks;
     hooks.on_wait_ready = [] {
         PSIM_LOG_INFO("Main", "waiting ready -> starting physics ticker");
@@ -247,5 +278,5 @@ int main(int argc, char **argv) {
     };
     hooks.on_shutdown = [] { sim_devices::stop_physics(); };
 
-    return anolis::provider_sdk::run_loop(std::cin, std::cout, sim_runtime, hooks);
+    return anolis::provider_sdk::run_loop(*input, *output, sim_runtime, hooks);
 }

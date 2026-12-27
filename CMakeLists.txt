@@ -64,13 +64,12 @@ find_package(yaml-cpp CONFIG REQUIRED)
 include(FetchContent)
 # The shared SDK owns the anolis-protocol pin + the `adpp_proto` re-export (and the
 # `protocol.pb.h` shim), so sim no longer declares them — a second `adpp_proto`
-# target / divergent pin would be a hard error. Consumed as source: CI pins the
-# release tarball (URL_HASH below, filled when the SDK cuts the version); local dev
+# target / divergent pin would be a hard error. Consumed as source; local dev
 # overrides with -DFETCHCONTENT_SOURCE_DIR_ANOLIS_PROVIDER_SDK=<path-to-sdk-clone>.
 FetchContent_Declare(
     anolis_provider_sdk
-    URL https://github.com/anolishq/anolis-provider-sdk/releases/download/v0.7.0/anolis-provider-sdk-0.7.0-source.tar.gz
-    URL_HASH SHA256=3129a38cb9f1a87c48c2450ec376eecdcf423c3c162954e6e629ed7673f01701
+    URL https://github.com/anolishq/anolis-provider-sdk/releases/download/v0.9.0/anolis-provider-sdk-0.9.0-source.tar.gz
+    URL_HASH SHA256=74b15bdae9318dbe4c63964b42f1525113f6d2ceb84766e5e9d809af3e394155
 )
 FetchContent_MakeAvailable(anolis_provider_sdk)
 
@@ -100,6 +99,7 @@ set(SOURCES
     src/simulation/engines/remote_engine.cpp
 
     # Cross-cutting: Chaos engineering
+    src/chaos/configured_faults.cpp
     src/chaos/fault_injection.cpp
     src/chaos/chaos_control_device.cpp
 )
@@ -285,6 +285,16 @@ if(BUILD_TESTING)
     set_tests_properties(provider.fault PROPERTIES
         LABELS "provider;integration;fault"
         TIMEOUT 300
+        ENVIRONMENT "${_provider_test_env}"
+    )
+
+    add_test(
+        NAME provider.config_faults
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_config_faults.py --test all
+    )
+    set_tests_properties(provider.config_faults PROPERTIES
+        LABELS "provider;integration;fault"
+        TIMEOUT 180
         ENVIRONMENT "${_provider_test_env}"
     )
 

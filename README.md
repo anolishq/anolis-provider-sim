@@ -5,7 +5,9 @@
 `anolis-provider-sim` is an ADPP v1 provider that serves simulated devices, so
 the Anolis runtime can be run and tested without hardware. The runtime starts it
 as a subprocess and talks to it over stdio with `uint32_le` length-prefixed
-frames.
+frames. It supports capability `will` in the observe regime (ADPP semantics
+§13): it times the runtime's heartbeat silence and reports a loss, and revokes
+and runs nothing.
 
 ## Devices
 
@@ -123,7 +125,10 @@ explains how the physics engine and the devices share signal values.
 
 ## Fault injection
 
-Call functions on the `chaos_control` device to inject failures.
+Faults come two ways. A config's optional `faults` section fixes a wedged
+handler, a slow device or dropped responses at start-up; see
+[docs/configuration.md](docs/configuration.md#faults-optional). At run time,
+call functions on the `chaos_control` device to inject failures.
 
 | ID | Function                    | Arguments                                  | Effect                                                                                                                                                                                  |
 | -- | --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

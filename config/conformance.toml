@@ -6,9 +6,20 @@
 provider_name = "anolis-provider-sim"
 has_mock_devices = true
 conformance_level = 2
+# Capability will, observe regime (semantics §13): Hello advertises
+# supports_will and the SDK answers SetWill and Heartbeat (#198).
+capabilities = ["will"]
 
 # No waivers: sim satisfies the Anolis executable profile (--version,
 # --check-config, clean stdin-EOF shutdown). Add a [waivers] entry (test
 # base-name -> "reason (owner/repo#issue)") ONLY for a tracked executable-profile
 # gap — never to mask a core or transport failure (the harness rejects
 # out-of-scope waivers at collection).
+
+# The §8.4 expired-deadline probe. config/conformance.yaml runs inert, so
+# nothing but set_setpoint changes setpoint, which starts at 60.0.
+[deadline_probe]
+device = "tempctl0"
+function = "set_setpoint"
+signal = "setpoint"
+args = { value = 75.0 }

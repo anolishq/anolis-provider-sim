@@ -8,6 +8,7 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -45,6 +46,44 @@ struct DeviceSpec {
     std::map<std::string, YAML::Node> config;
 };
 
+/** @brief The device handler a configured fault applies to. */
+enum class FaultOperation { Call, Read };
+
+/**
+ * @brief `faults.wedged_handler`: one call or read on a device blocks.
+ *
+ * The first matching request after `after` matching ones blocks for `hold_ms`,
+ * or, with `hold_ms` 0, until the provider's input ends.
+ */
+struct WedgedHandlerFault {
+    std::string device_id;
+    FaultOperation operation = FaultOperation::Call;
+    int64_t after = 0;
+    int64_t hold_ms = 0;
+};
+
+/** @brief `faults.slow_device`: a fixed latency before calls and/or reads. */
+struct SlowDeviceFault {
+    int64_t latency_ms = 0;
+    std::optional<std::string> device_id;  // every device when absent
+    bool calls = true;
+    bool reads = true;
+};
+
+/** @brief `faults.dropped_responses`: every Nth request of the listed kinds
+ * is handled but not answered. */
+struct DroppedResponsesFault {
+    std::vector<std::string> kinds;  // Request oneof member names
+    int64_t every_nth = 1;
+};
+
+/** @brief Faults switched on from config; all off by default. */
+struct FaultsConfig {
+    std::optional<WedgedHandlerFault> wedged_handler;
+    std::optional<SlowDeviceFault> slow_device;
+    std::optional<DroppedResponsesFault> dropped_responses;
+};
+
 /**
  * @brief Fully resolved provider configuration after YAML parsing.
  *
@@ -62,6 +101,7 @@ struct ProviderConfig {
     std::optional<std::string> physics_config_path;
     std::optional<double> ambient_temp_c;
     std::optional<std::string> ambient_signal_path;
+    FaultsConfig faults;
 };
 
 /**
