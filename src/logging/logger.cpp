@@ -9,6 +9,9 @@
 #include <iomanip>
 #include <iostream>
 #include <mutex>
+#include <sstream>
+#include <streambuf>
+#include <string>
 
 namespace anolis_provider_sim {
 namespace logging {
@@ -145,14 +148,25 @@ void Logger::log(LogLevel level, const std::string &component, const char *file,
     localtime_r(&time, &tm_buf);
 #endif
 
-    std::lock_guard<std::mutex> lock(g_sink_mutex);
-    std::cerr << "[" << std::put_time(&tm_buf, "%Y-%m-%d %H:%M:%S") << "." << std::setfill('0') << std::setw(3)
-              << ms.count() << "] "
-              << "[" << to_string(level) << "] "
-              << "[" << (component.empty() ? "General" : component) << "] " << message << "\n";
+    // The line is formatted in a stream of its own and handed whole to
+    // std::cerr's buffer. The provider SDK logs to std::cerr from its own
+    // threads under its own mutex, and std::cerr's fill and width are shared
+    // state, so sim must not set them (ThreadSanitizer, anolis-provider-sim#198).
+    std::ostringstream out;
+    out << "[" << std::put_time(&tm_buf, "%Y-%m-%d %H:%M:%S") << "." << std::setfill('0') << std::setw(3) << ms.count()
+        << "] "
+        << "[" << to_string(level) << "] "
+        << "[" << (component.empty() ? "General" : component) << "] " << message << "\n";
+    const std::string text = out.str();
 
+    std::lock_guard<std::mutex> lock(g_sink_mutex);
+    std::streambuf *sink = std::cerr.rdbuf();
+    if (sink == nullptr) {
+        return;
+    }
+    sink->sputn(text.data(), static_cast<std::streamsize>(text.size()));
     if (level_rank(level) >= level_rank(LogLevel::Error)) {
-        std::cerr << std::flush;
+        sink->pubsync();
     }
 }
 

@@ -16,7 +16,8 @@ namespace anolis_provider_sim {
 namespace adpp = anolis::deviceprovider::v1;
 namespace sdk = anolis::provider_sdk;
 
-SimProviderRuntime::SimProviderRuntime(DeviceInitializationReport report) : report_(std::move(report)) {}
+SimProviderRuntime::SimProviderRuntime(DeviceInitializationReport report, sim_devices::ConfiguredFaults* faults)
+    : report_(std::move(report)), faults_(faults) {}
 
 sdk::ProviderMetadata SimProviderRuntime::metadata() const {
     sdk::ProviderMetadata meta;
@@ -26,6 +27,10 @@ sdk::ProviderMetadata SimProviderRuntime::metadata() const {
     // The SDK's handle_hello injects transport + max_frame_bytes itself; supply
     // only sim's extra advertisement (preserves the pre-migration Hello metadata).
     meta.hello_extra["supports_wait_ready"] = "true";
+    // Capability will, observe regime (semantics §13): the SDK answers SetWill
+    // and Heartbeat on its reading thread and times silence; sim revokes and
+    // runs nothing (anolis-provider-sim#198).
+    meta.supports_will = true;
     return meta;
 }
 
@@ -101,6 +106,9 @@ sdk::AdapterReadResult SimProviderRuntime::read(const std::string& device_id,
     // sim reads fail only for an injected-unreachable device, as a transport-level
     // failure; otherwise quality is carried per-value, incl. fault-injection.
     sdk::AdapterReadResult result;
+    if (faults_ != nullptr) {
+        faults_->before_device(FaultOperation::Read, device_id);
+    }
     if (sim_devices::fault_injection::is_device_unreachable(device_id)) {
         result.ok = false;
         result.error_code = adpp::Status::CODE_UNAVAILABLE;
@@ -115,6 +123,9 @@ sdk::AdapterReadResult SimProviderRuntime::read(const std::string& device_id,
 
 sdk::AdapterCallResult SimProviderRuntime::call(const std::string& device_id, uint32_t function_id,
                                                 const sdk::ValueMap& args) {
+    if (faults_ != nullptr) {
+        faults_->before_device(FaultOperation::Call, device_id);
+    }
     if (sim_devices::fault_injection::is_device_unreachable(device_id)) {
         return {false, adpp::Status::CODE_UNAVAILABLE, "device unreachable (injected fault)"};
     }

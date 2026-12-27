@@ -344,4 +344,136 @@ simulation:
     EXPECT_TRUE(checked_policy);
 }
 
+// faults: (anolis-provider-sim#198). Every fault is off without its section.
+TEST(ConfigParserTest, FaultsAreOffByDefault) {
+    const TempConfigFile config(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+simulation:
+  mode: inert
+)");
+    const ProviderConfig parsed = load_config(config.path().string());
+    EXPECT_FALSE(parsed.faults.wedged_handler.has_value());
+    EXPECT_FALSE(parsed.faults.slow_device.has_value());
+    EXPECT_FALSE(parsed.faults.dropped_responses.has_value());
+}
+
+TEST(ConfigParserTest, FaultsTakeTheirDefaults) {
+    const TempConfigFile config(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+simulation:
+  mode: inert
+faults:
+  wedged_handler:
+    device: tempctl0
+  slow_device:
+    latency_ms: 50
+  dropped_responses:
+    kinds: [call]
+)");
+    const ProviderConfig parsed = load_config(config.path().string());
+    ASSERT_TRUE(parsed.faults.wedged_handler.has_value());
+    EXPECT_EQ(parsed.faults.wedged_handler->device_id, "tempctl0");
+    EXPECT_EQ(parsed.faults.wedged_handler->operation, FaultOperation::Call);
+    EXPECT_EQ(parsed.faults.wedged_handler->after, 0);
+    EXPECT_EQ(parsed.faults.wedged_handler->hold_ms, 0);
+    ASSERT_TRUE(parsed.faults.slow_device.has_value());
+    EXPECT_EQ(parsed.faults.slow_device->latency_ms, 50);
+    EXPECT_FALSE(parsed.faults.slow_device->device_id.has_value());
+    EXPECT_TRUE(parsed.faults.slow_device->calls);
+    EXPECT_TRUE(parsed.faults.slow_device->reads);
+    ASSERT_TRUE(parsed.faults.dropped_responses.has_value());
+    EXPECT_EQ(parsed.faults.dropped_responses->kinds, std::vector<std::string>{"call"});
+    EXPECT_EQ(parsed.faults.dropped_responses->every_nth, 1);
+}
+
+TEST(ConfigParserTest, FaultsReadEveryKey) {
+    const TempConfigFile config(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+  - id: motorctl0
+    type: motorctl
+simulation:
+  mode: inert
+faults:
+  wedged_handler:
+    device: motorctl0
+    operation: read
+    after: 2
+    hold_ms: 1500
+  slow_device:
+    latency_ms: 75
+    device: tempctl0
+    operations: [read]
+  dropped_responses:
+    kinds: [heartbeat, read_signals]
+    every_nth: 3
+)");
+    const ProviderConfig parsed = load_config(config.path().string());
+    ASSERT_TRUE(parsed.faults.wedged_handler.has_value());
+    EXPECT_EQ(parsed.faults.wedged_handler->device_id, "motorctl0");
+    EXPECT_EQ(parsed.faults.wedged_handler->operation, FaultOperation::Read);
+    EXPECT_EQ(parsed.faults.wedged_handler->after, 2);
+    EXPECT_EQ(parsed.faults.wedged_handler->hold_ms, 1500);
+    ASSERT_TRUE(parsed.faults.slow_device.has_value());
+    EXPECT_EQ(parsed.faults.slow_device->device_id, std::optional<std::string>("tempctl0"));
+    EXPECT_FALSE(parsed.faults.slow_device->calls);
+    EXPECT_TRUE(parsed.faults.slow_device->reads);
+    ASSERT_TRUE(parsed.faults.dropped_responses.has_value());
+    EXPECT_EQ(parsed.faults.dropped_responses->kinds, (std::vector<std::string>{"heartbeat", "read_signals"}));
+    EXPECT_EQ(parsed.faults.dropped_responses->every_nth, 3);
+}
+
+TEST(ConfigParserTest, FaultsRefuseADeviceThatIsNotConfigured) {
+    expect_config_error(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+simulation:
+  mode: inert
+faults:
+  wedged_handler:
+    device: tempctl9
+)",
+                        "faults.wedged_handler.device: device 'tempctl9' is not configured");
+    expect_config_error(R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+simulation:
+  mode: inert
+faults:
+  slow_device:
+    latency_ms: 10
+    device: chaos_control
+)",
+                        "faults.slow_device.device: device 'chaos_control' is not configured");
+}
+
+TEST(ConfigParserTest, FaultsRefuseBadValues) {
+    const std::string head = R"(
+devices:
+  - id: tempctl0
+    type: tempctl
+simulation:
+  mode: inert
+faults:
+)";
+    expect_config_error(head + "  stuck_bus: {}\n", "stuck_bus");
+    expect_config_error(head + "  wedged_handler:\n    device: tempctl0\n    operation: write\n", "operation");
+    expect_config_error(head + "  wedged_handler:\n    device: tempctl0\n    hold_ms: -1\n", "hold_ms");
+    expect_config_error(head + "  wedged_handler:\n    operation: call\n", "device");
+    expect_config_error(head + "  slow_device:\n    latency_ms: 0\n", "latency_ms");
+    expect_config_error(head + "  slow_device:\n    device: tempctl0\n", "latency_ms");
+    expect_config_error(head + "  slow_device:\n    latency_ms: 5\n    operations: []\n", "operations");
+    expect_config_error(head + "  dropped_responses:\n    kinds: [hello]\n", "kinds");
+    expect_config_error(head + "  dropped_responses:\n    kinds: []\n", "kinds");
+    expect_config_error(head + "  dropped_responses:\n    every_nth: 2\n", "kinds");
+    expect_config_error(head + "  dropped_responses:\n    kinds: [call]\n    every_nth: 0\n", "every_nth");
+}
+
 }  // namespace anolis_provider_sim

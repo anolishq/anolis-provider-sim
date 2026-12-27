@@ -14,13 +14,16 @@
  */
 
 #include "anolis/provider_sdk/runtime.hpp"
+#include "chaos/configured_faults.hpp"
 #include "core/startup_report.hpp"
 
 namespace anolis_provider_sim {
 
 class SimProviderRuntime : public anolis::provider_sdk::ProviderRuntime {
 public:
-    explicit SimProviderRuntime(DeviceInitializationReport report);
+    // `faults`, when given, must outlive the runtime; reads and calls pass
+    // through it before reaching a device.
+    explicit SimProviderRuntime(DeviceInitializationReport report, sim_devices::ConfiguredFaults* faults = nullptr);
 
     anolis::provider_sdk::ProviderMetadata metadata() const override;
     anolis::provider_sdk::ReadinessReport readiness() const override;
@@ -38,6 +41,7 @@ public:
 
 private:
     DeviceInitializationReport report_;
+    sim_devices::ConfiguredFaults* faults_;
 };
 
 }  // namespace anolis_provider_sim

@@ -112,6 +112,79 @@ cfg::Schema build_schema() {
     simulation.deprecated_key("noise_enabled", "simulation.noise_enabled is no longer supported");
     simulation.deprecated_key("update_rate_hz", "simulation.update_rate_hz is no longer supported");
 
+    // Faults switched on from config (anolis-provider-sim#198), for measuring
+    // how the runtime sees a stalled, slow or silent provider. Each one is off
+    // unless its section is present; load_config checks that a named device
+    // is configured.
+    cfg::Object wedged(cfg::Openness::Closed);
+    wedged.title("Wedged handler")
+        .description("One call or read on a device blocks, as a handler stuck on a hung bus would.");
+    wedged.field(cfg::string_field("device").required().non_empty().title("Device id"));
+    wedged.field(cfg::string_field("operation")
+                     .title("Operation")
+                     .enum_value("call", "A function call")
+                     .enum_value("read", "A signal read")
+                     .default_string("call"));
+    wedged.field(cfg::integer_field("after")
+                     .title("Answered first")
+                     .description("Matching requests answered normally before the one that blocks.")
+                     .min_int(0)
+                     .default_int(0));
+    wedged.field(cfg::integer_field("hold_ms")
+                     .title("Hold (ms)")
+                     .description("How long the request blocks; 0 holds it until the provider's input ends.")
+                     .min_int(0)
+                     .max_int(86'400'000)
+                     .default_int(0));
+
+    cfg::Object slow(cfg::Openness::Closed);
+    slow.title("Slow device").description("A fixed latency before each matching call or read.");
+    slow.field(cfg::integer_field("latency_ms").required().title("Latency (ms)").min_int(1).max_int(600'000));
+    slow.field(cfg::string_field("device")
+                   .non_empty()
+                   .title("Device id")
+                   .description("The device to slow; every device when absent."));
+    slow.array(
+        "operations",
+        cfg::Array::of_scalars(
+            cfg::string_field("operations").enum_value("call", "Function calls").enum_value("read", "Signal reads"))
+            .min_items(1)
+            .unique()
+            .title("Operations")
+            .description("Calls, reads or both; both when absent."));
+
+    cfg::Object dropped(cfg::Openness::Closed);
+    dropped.title("Dropped responses")
+        .description(
+            "Every Nth request of the listed kinds is handled but not answered, so the runtime "
+            "sees a timeout with the framing intact.");
+    dropped.array("kinds",
+                  cfg::Array::of_scalars(cfg::string_field("kinds")
+                                             .enum_value("wait_ready")
+                                             .enum_value("list_devices")
+                                             .enum_value("describe_device")
+                                             .enum_value("read_signals")
+                                             .enum_value("call")
+                                             .enum_value("get_health")
+                                             .enum_value("set_will")
+                                             .enum_value("heartbeat"))
+                      .min_items(1)
+                      .unique()
+                      .title("Request kinds")
+                      .description("Kinds whose responses may be dropped; Hello is never dropped."),
+                  cfg::Presence::Required);
+    dropped.field(cfg::integer_field("every_nth")
+                      .title("Every Nth")
+                      .description("Drop the Nth, 2Nth, ... request of those kinds; 1 drops them all.")
+                      .min_int(1)
+                      .default_int(1));
+
+    cfg::Object faults(cfg::Openness::Closed);
+    faults.title("Fault injection").description("Faults switched on from config; each is off unless present.");
+    faults.child("wedged_handler", std::move(wedged));
+    faults.child("slow_device", std::move(slow));
+    faults.child("dropped_responses", std::move(dropped));
+
     // Root stays OPEN: sim has never rejected unknown top-level keys, and
     // multi-provider config files may carry sections for other tools.
     cfg::Object root(cfg::Openness::Open);
@@ -123,6 +196,7 @@ cfg::Schema build_schema() {
                    .default_string("strict"));
     root.array("devices", cfg::Array::of_objects(std::move(device)));
     root.child("simulation", std::move(simulation), cfg::Presence::Required);
+    root.child("faults", std::move(faults));
 
     return cfg::Schema(std::move(root))
         .title("anolis-provider-sim configuration")
