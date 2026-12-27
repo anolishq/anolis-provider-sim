@@ -17,7 +17,10 @@
 #include <map>
 #include <string>
 
-#include "protocol.pb.h"
+#include "anolis/deviceprovider/v1/status.pb.h"
+#include "anolis/deviceprovider/v1/telemetry.pb.h"
+#include "anolis/deviceprovider/v1/types.pb.h"
+#include "anolis/deviceprovider/v1/value.pb.h"
 
 namespace sim_devices {
 
