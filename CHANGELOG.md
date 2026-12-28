@@ -22,6 +22,11 @@ commit messages only.
   supported`. Both keys have been
   refused since before 0.1.0, so a config that loads today is unaffected
   (anolishq/.github#205).
+- A release fails when a binary lacks the hardening its compiler adds by
+  default: a position-independent executable, full RELRO, a non-executable
+  stack, the stack protector and fortified libc calls (anolishq/anolis#97).
+  The released binaries have all of these. The dry run on a pull request
+  checks them too.
 
 ## [0.5.0] - 2026-12-27
 
